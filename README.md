@@ -17,8 +17,10 @@ used packages on one shared revision.
 The dummy applications exercise Dioxus, Bevy, GPUI, documentation, and static-site
 integrations.
 
-Use the [consumer adoption skill][adoption] for revision pins, route manifests,
-build assembly, and deployment.
+Start with the [shared site user guide](book/src/introduction.md) to choose
+packages and assemble a site. From this checkout, run `just book-build` and
+open `target/shared-user-book/index.html` to read the rendered guide. Use the
+[consumer adoption skill][adoption] to audit a site's revision pins and outputs.
 
 ## Crates
 

@@ -14,6 +14,7 @@ import tomllib
 
 Table: TypeAlias = Mapping[str, object]
 
+SHARED_REPOSITORY = "https://github.com/stayhydated/shared"
 SHARED_PACKAGES = (
     "stayhydated-dioxus",
     "stayhydated-site",
@@ -113,22 +114,20 @@ def read_toml(path: Path) -> Table:
 def workspace_shared_revision(root: Path, cargo: Table) -> str:
     workspace = require_table(cargo, "workspace", "Cargo.toml")
     dependencies = require_table(workspace, "dependencies", "Cargo.toml.workspace")
+    pinned_packages = SHARED_PACKAGES
+    if "stayhydated-dioxus-core" in dependencies:
+        pinned_packages += ("stayhydated-dioxus-core",)
     revisions = []
 
-    for package in SHARED_PACKAGES:
+    for package in pinned_packages:
         dependency = require_table(
             dependencies,
             package,
             "Cargo.toml.workspace.dependencies",
         )
         dependency_context = f"Cargo.toml.workspace.dependencies.{package}"
-        if (
-            require_string(dependency, "git", dependency_context)
-            != "https://github.com/stayhydated/shared"
-        ):
-            raise AuditError(
-                f"{package} must use https://github.com/stayhydated/shared"
-            )
+        if require_string(dependency, "git", dependency_context) != SHARED_REPOSITORY:
+            raise AuditError(f"{package} must use {SHARED_REPOSITORY}")
 
         revision = require_string(dependency, "rev", dependency_context)
         if not FULL_SHA.fullmatch(revision):
@@ -143,7 +142,7 @@ def workspace_shared_revision(root: Path, cargo: Table) -> str:
     revision = revisions[0]
     cargo_lock = read_toml(root / "Cargo.lock")
     packages = require_table_list(cargo_lock, "package", "Cargo.lock")
-    for package_name in SHARED_PACKAGES:
+    for package_name in pinned_packages:
         matching = [
             package for package in packages if package.get("name") == package_name
         ]
@@ -155,11 +154,13 @@ def workspace_shared_revision(root: Path, cargo: Table) -> str:
             "source",
             f"Cargo.lock package {package_name}",
         )
-        if not source.startswith("git+https://github.com/stayhydated/shared"):
+        location, _, commit = source.partition("#")
+        repository = location.partition("?")[0].rstrip("/").removesuffix(".git")
+        if repository != f"git+{SHARED_REPOSITORY}":
             raise AuditError(
                 f"Cargo.lock {package_name} must resolve from stayhydated/shared"
             )
-        if not source.endswith(f"#{revision}"):
+        if commit != revision:
             raise AuditError(
                 f"Cargo.lock {package_name} does not resolve to {revision}"
             )

@@ -147,6 +147,7 @@ fn write_llms_markdown_files(
 }
 
 fn build_llms_txt(chapters: &[ChapterInfo<'_>], base_url: &str, markdown_dir_name: &str) -> String {
+    let base_url = base_url.trim_end_matches('/');
     let mut output = String::new();
     output.push_str("## Docs\n\n");
 
@@ -260,7 +261,7 @@ mod tests {
         fs::create_dir_all(&stale_dir).expect("stale output should be created");
         fs::write(stale_dir.join("stale.md"), "stale").expect("stale output should be written");
 
-        build_workspace_llms(temp.path(), "https://example.com/project", None)
+        build_workspace_llms(temp.path(), "https://example.com/project/", None)
             .expect("workspace llms output should build");
 
         let public = temp.path().join("web/public");
