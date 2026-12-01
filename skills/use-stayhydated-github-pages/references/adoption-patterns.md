@@ -49,7 +49,9 @@ web = { workspace = true }
 ```
 
 `stayhydated-dioxus-core` arrives transitively unless the consumer directly
-uses core-only APIs.
+uses core-only APIs. When declaring it in `[workspace.dependencies]`, give it
+the same Git URL and full revision. The consumer audit checks its manifest
+pin and locked source along with the three required packages.
 
 ## Featureless web package
 
