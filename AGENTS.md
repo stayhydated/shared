@@ -68,8 +68,8 @@ Choose checks for the edited surface before running the workspace suite:
   for the browser renderer. The latter requires the installed WebAssembly target;
   native tests do not compile the browser-only renderer.
 - Dummy documentation:
-  `MDBOOK_BUILD__CREATE_MISSING=false cargo run -p xtask-dummy -- build book`;
-  rebuild LLM output with `cargo run -p xtask-dummy -- build llms-txt`.
+  `MDBOOK_BUILD__CREATE_MISSING=false cargo run --locked -p xtask-dummy -- build book`;
+  rebuild LLM output with `MDBOOK_BUILD__CREATE_MISSING=false cargo run --locked -p xtask-dummy -- build llms-txt`.
 - Public user documentation: `MDBOOK_BUILD__CREATE_MISSING=false just book-build`
   builds `book/` with the existing mdBook helper into `target/shared-user-book`.
   Keep `book/src/SUMMARY.md` aligned with chapters and inspect rendered navigation.

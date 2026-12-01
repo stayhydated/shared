@@ -19,7 +19,10 @@ any toolchain their framework requires. Static preview uses Bun by default.
    `web/public/book` destination. Disable automatic missing-chapter creation
    when validating documentation with `MDBOOK_BUILD__CREATE_MISSING=false`.
 2. Generate LLM text with `llms::build` or `build_workspace_llms` when your
-   manifest declares those outputs. Use the same book source and canonical URL.
+   manifest declares those outputs. Pass the same book source and canonical
+   site URL, including its project prefix. For example, a base URL of
+   `https://example.github.io/project/` produces chapter links under
+   `https://example.github.io/project/llms/` with the default mirror directory.
 3. Build any browser demos with `trunk::build`. Supply the real demo input,
    output directory, and required marker; the helper verifies JavaScript, Wasm,
    and marker output. Do not require Trunk or nightly for a site without demos.
