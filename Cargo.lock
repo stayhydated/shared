@@ -11284,6 +11284,7 @@ dependencies = [
  "mdbook-driver",
  "path-slash",
  "pathdiff",
+ "percent-encoding",
  "stayhydated-site",
  "strum",
  "tempfile",

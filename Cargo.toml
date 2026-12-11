@@ -38,6 +38,7 @@ mdbook-driver = "0.5.4"
 naga = "30.0.2"
 path-slash = "0.2.1"
 pathdiff = "0.2.3"
+percent-encoding = "2.3.2"
 quick-xml = "0.42.0"
 ratzilla = "0.3.1"
 stayhydated-dioxus = { path = "crates/stayhydated-dioxus", version = "0.2.1" }

@@ -6,6 +6,15 @@ use bon::Builder;
 use mdbook_driver::MDBook;
 use mdbook_driver::book::BookItem;
 use path_slash::PathExt as _;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+
+// Keep URL path separators and unreserved characters in the Markdown link.
+const CHAPTER_PATH: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'/')
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
 
 #[derive(Builder)]
 pub struct LlmsConfig<'a> {
@@ -148,11 +157,13 @@ fn write_llms_markdown_files(
 
 fn build_llms_txt(chapters: &[ChapterInfo<'_>], base_url: &str, markdown_dir_name: &str) -> String {
     let base_url = base_url.trim_end_matches('/');
+    let directory = utf8_percent_encode(markdown_dir_name, CHAPTER_PATH);
     let mut output = String::new();
     output.push_str("## Docs\n\n");
 
     for chapter in chapters {
-        let url = format!("{}/{}/{}", base_url, markdown_dir_name, chapter.path);
+        let path = utf8_percent_encode(&chapter.path, CHAPTER_PATH);
+        let url = format!("{base_url}/{directory}/{path}");
         output.push_str(&format!("- [{}]({})\n", chapter.name, url));
     }
 
@@ -250,6 +261,38 @@ mod tests {
 ---
 
 "
+        );
+    }
+
+    #[test]
+    fn chapter_links_encode_filenames_without_renaming_the_mirror() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        let book = temp.path().join("book");
+        write_book(&book);
+        let path = "guide/Café #1 (50%).md";
+        fs::write(book.join("src").join(path), "# Café").expect("write chapter");
+        fs::write(
+            book.join("src/SUMMARY.md"),
+            format!("# Summary\n\n- [Café](<{path}>)\n"),
+        )
+        .expect("write summary");
+
+        build_workspace_llms(
+            temp.path(),
+            "https://example.com/my%20site/",
+            Some("docs mirror"),
+        )
+        .expect("build chapter mirror");
+
+        let public = temp.path().join("web/public");
+        assert_eq!(
+            fs::read_to_string(public.join("docs mirror").join(path)).expect("read chapter"),
+            "# Café"
+        );
+        let index = fs::read_to_string(public.join("llms.txt")).expect("read index");
+        assert_eq!(
+            index,
+            "## Docs\n\n- [Café](https://example.com/my%20site/docs%20mirror/guide/Caf%C3%A9%20%231%20%2850%25%29.md)\n"
         );
     }
 

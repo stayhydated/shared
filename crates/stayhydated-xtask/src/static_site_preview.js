@@ -17,7 +17,16 @@ function isFile(path) {
 }
 
 export function resolveFile(root, pathname) {
-  const relativePath = pathname.replace(/^\/+/, "");
+  // Decode filenames once without turning encoded separators into new path segments.
+  if (/%(?:2f|5c|00)/i.test(pathname)) {
+    return null;
+  }
+  let relativePath;
+  try {
+    relativePath = decodeURIComponent(pathname).replace(/^\/+/, "");
+  } catch {
+    return null;
+  }
   const directPath = safeJoin(root, relativePath);
   if (isFile(directPath)) {
     return directPath;
