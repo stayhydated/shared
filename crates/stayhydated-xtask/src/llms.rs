@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -6,7 +7,8 @@ use bon::Builder;
 use mdbook_driver::MDBook;
 use mdbook_driver::book::BookItem;
 use path_slash::PathExt as _;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use pulldown_cmark::{Event, Parser, Tag};
 
 // Keep URL path separators and unreserved characters in the Markdown link.
 const CHAPTER_PATH: &AsciiSet = &NON_ALPHANUMERIC
@@ -91,7 +93,7 @@ pub fn build(config: LlmsConfig<'_>) -> anyhow::Result<()> {
         .collect::<anyhow::Result<_>>()?;
 
     let llms_txt = build_llms_txt(&chapters, config.base_url, config.markdown_dir_name);
-    let llms_full_txt = build_llms_full_txt(&chapters);
+    let llms_full_txt = build_llms_full_txt(&chapters, config.markdown_dir_name);
 
     ensure_parent_dir(config.llms_path)?;
     ensure_parent_dir(config.llms_full_path)?;
@@ -170,12 +172,62 @@ fn build_llms_txt(chapters: &[ChapterInfo<'_>], base_url: &str, markdown_dir_nam
     output
 }
 
-fn build_llms_full_txt(chapters: &[ChapterInfo<'_>]) -> String {
+fn linked_chapter(source: &str, destination: &str) -> Option<String> {
+    if destination.is_empty() || destination.starts_with('/') || destination.contains(':') {
+        return None;
+    }
+    let mut parts: Vec<_> = source
+        .split('/')
+        .filter(|part| !matches!(*part, "" | "."))
+        .collect();
+    parts.pop();
+    let decoded = percent_decode_str(destination).decode_utf8().ok()?;
+    for part in decoded.split('/') {
+        match part {
+            "." | "" => {},
+            ".." => {
+                parts.pop()?;
+            },
+            name => parts.push(name),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) -> String {
+    let paths: HashSet<_> = chapters
+        .iter()
+        .map(|chapter| chapter.path.trim_start_matches("./"))
+        .collect();
+    let directory = utf8_percent_encode(markdown_dir_name, CHAPTER_PATH);
     let mut output = String::new();
     output.push_str("## Docs\n\n");
 
     for chapter in chapters {
-        output.push_str(chapter.content);
+        // References can share a definition or point backwards. Edit its source once,
+        // in document order, leaving code, labels, titles and unrelated URLs intact.
+        let mut edits = BTreeMap::new();
+        for event in Parser::new(chapter.content) {
+            let Event::Start(Tag::Link { dest_url, .. }) = event else {
+                continue;
+            };
+            let path = dest_url.split(['?', '#']).next().unwrap_or_default();
+            if let Some(target) = linked_chapter(&chapter.path, path)
+                && paths.contains(target.as_str())
+                && let Some(range) = chapter.content.substr_range(path)
+            {
+                edits.insert(range.start, (range.end, target));
+            }
+        }
+
+        let mut cursor = 0;
+        for (start, (end, target)) in edits {
+            output.push_str(&chapter.content[cursor..start]);
+            let path = utf8_percent_encode(&target, CHAPTER_PATH);
+            output.push_str(&format!("{directory}/{path}"));
+            cursor = end;
+        }
+        output.push_str(&chapter.content[cursor..]);
         output.push_str("\n\n---\n\n");
     }
 
@@ -245,7 +297,7 @@ mod tests {
             chapter("Getting Started", "getting_started.md", "# Getting Started"),
         ];
 
-        let output = build_llms_full_txt(&chapters);
+        let output = build_llms_full_txt(&chapters, "llms");
 
         assert_eq!(
             output,
@@ -262,6 +314,48 @@ mod tests {
 
 "
         );
+    }
+
+    #[test]
+    fn combined_book_links_resolve_from_the_generated_full_text() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        let book = temp.path().join("book");
+        write_book(&book);
+        let intro = concat!(
+            "[Setup](./guide/setup.md?mode=all#install \"Read more\")\n\n",
+            "`[Example](guide/setup.md)`\n\n",
+            "[Elsewhere](https://example.com/guide/setup.md)\n",
+        );
+        let setup = "[Back][intro] or [again][intro]\n\n[intro]: ../introduction.md#start\n";
+        fs::write(book.join("src/introduction.md"), intro).expect("write introduction");
+        fs::write(book.join("src/guide/setup.md"), setup).expect("write setup");
+
+        build_workspace_llms(
+            temp.path(),
+            "https://example.com/project/",
+            Some("chapters"),
+        )
+        .expect("generate combined book");
+        let full_path = temp.path().join("web/public/llms-full.txt");
+        let full = fs::read_to_string(&full_path).expect("read combined book");
+        assert!(full.contains("`[Example](guide/setup.md)`"));
+        assert!(full.contains("https://example.com/guide/setup.md"));
+        assert!(full.contains("\"Read more\""));
+        let mut resolved = Vec::new();
+        for event in Parser::new(&full) {
+            if let Event::Start(Tag::Link { dest_url, .. }) = event
+                && !dest_url.starts_with("https:")
+            {
+                let path = dest_url.split(['?', '#']).next().expect("path");
+                let file = full_path.parent().expect("output directory").join(path);
+                resolved.push(
+                    fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display())),
+                );
+            }
+        }
+        assert_eq!(resolved, [setup, intro, intro]);
+        assert!(full.contains("chapters/guide/setup.md?mode=all#install"));
+        assert!(full.contains("chapters/introduction.md#start"));
     }
 
     #[test]

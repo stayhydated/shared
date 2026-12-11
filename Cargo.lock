@@ -11285,6 +11285,7 @@ dependencies = [
  "path-slash",
  "pathdiff",
  "percent-encoding",
+ "pulldown-cmark",
  "stayhydated-site",
  "strum",
  "tempfile",
