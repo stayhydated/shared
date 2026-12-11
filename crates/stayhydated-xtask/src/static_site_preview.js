@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import { join, normalize } from "node:path";
 
 const distDir = process.env.STAYHYDATED_PREVIEW_DIST;
 const basePath = process.env.STAYHYDATED_PREVIEW_BASE_PATH ?? "";
@@ -7,34 +7,23 @@ const buildHint = process.env.STAYHYDATED_PREVIEW_BUILD_HINT ?? "Build the web s
 const host = process.env.HOST ?? "127.0.0.1";
 const requestedPort = Number(process.env.PORT ?? "8081");
 
-if (!distDir || !existsSync(distDir)) {
-  console.error(`Missing build output at ${distDir ?? "<unset>"}`);
-  console.error(buildHint);
-  process.exit(1);
-}
-
-function safeJoin(relativePath) {
+function safeJoin(root, relativePath) {
   const normalized = normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/, "");
-  return join(distDir, normalized);
+  return join(root, normalized);
 }
 
 function isFile(path) {
   return existsSync(path) && statSync(path).isFile();
 }
 
-function resolveFile(pathname) {
+export function resolveFile(root, pathname) {
   const relativePath = pathname.replace(/^\/+/, "");
-  const directPath = safeJoin(relativePath);
+  const directPath = safeJoin(root, relativePath);
   if (isFile(directPath)) {
     return directPath;
   }
-  if (!extname(relativePath)) {
-    const indexPath = safeJoin(join(relativePath, "index.html"));
-    if (isFile(indexPath)) {
-      return indexPath;
-    }
-  }
-  return null;
+  const indexPath = join(directPath, "index.html");
+  return isFile(indexPath) ? indexPath : null;
 }
 
 function isAddressInUse(error) {
@@ -53,7 +42,7 @@ function fetch(request) {
     return Response.redirect(new URL(`${basePath}/`, url), 302);
   }
 
-  const rootAsset = resolveFile(url.pathname);
+  const rootAsset = resolveFile(distDir, url.pathname);
   if (
     rootAsset &&
     (url.pathname.startsWith("/assets/") || url.pathname === "/dx-components-theme.css")
@@ -66,7 +55,7 @@ function fetch(request) {
   }
 
   const sitePath = basePath ? url.pathname.slice(basePath.length) || "/" : url.pathname;
-  const resolvedPath = resolveFile(sitePath);
+  const resolvedPath = resolveFile(distDir, sitePath);
   if (resolvedPath) {
     return new Response(Bun.file(resolvedPath));
   }
@@ -90,9 +79,17 @@ function serve(port) {
   throw new Error(`No available port found at or above ${port}`);
 }
 
-const server = serve(requestedPort);
-if (requestedPort !== 0 && server.port !== requestedPort) {
-  console.warn(`Port ${requestedPort} is in use; using ${server.port} instead.`);
+if (import.meta.main) {
+  if (!distDir || !existsSync(distDir)) {
+    console.error(`Missing build output at ${distDir ?? "<unset>"}`);
+    console.error(buildHint);
+    process.exit(1);
+  }
+
+  const server = serve(requestedPort);
+  if (requestedPort !== 0 && server.port !== requestedPort) {
+    console.warn(`Port ${requestedPort} is in use; using ${server.port} instead.`);
+  }
+  console.log(`Previewing SSG output at http://${server.hostname}:${server.port}${basePath}/`);
+  setInterval(() => {}, 1_000_000);
 }
-console.log(`Previewing SSG output at http://${server.hostname}:${server.port}${basePath}/`);
-setInterval(() => {}, 1_000_000);

@@ -116,6 +116,8 @@ jobs:
           bun-version: "1.4.5"
       - name: Install locked frontend tools
         run: bun install --frozen-lockfile
+      - name: Test static site preview
+        run: bun test crates/stayhydated-xtask/src/static_site_preview.test.js
       - name: Check frontend formatting
         run: bun run fmt --check
       - name: Lint frontend assets
