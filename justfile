@@ -36,5 +36,9 @@ check:
 test:
     cargo test --workspace --all-features --all-targets --locked
 
+# Run the GitHub Pages consumer audit tests (Python 3.11+)
+test-audit:
+    python3 -B -m unittest discover -s skills/use-stayhydated-github-pages/scripts
+
 cov:
     cargo llvm-cov --workspace --exclude xtask-dummy --exclude web-dummy --exclude sum-numbers-ai-dummy --exclude sum-numbers-ai-bevy-demo --exclude sum-numbers-ai-gpui-demo --all-features --all-targets

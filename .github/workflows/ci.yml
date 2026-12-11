@@ -82,6 +82,8 @@ jobs:
           tool: "taplo@0.10.0,shellcheck@0.11.0"
           checksum: true
           fallback: none
+      - name: Test the GitHub Pages consumer audit
+        run: python3 -B -m unittest discover -s skills/use-stayhydated-github-pages/scripts
       - name: Check TOML formatting
         run: taplo fmt --check
       - name: Check Markdown
