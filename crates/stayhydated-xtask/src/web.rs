@@ -365,7 +365,7 @@ where
             continue;
         };
         let destination = dist_dir.join(relative_index);
-        if destination == root_index {
+        if destination.is_file() {
             continue;
         }
         if let Some(parent) = destination.parent() {
@@ -669,7 +669,7 @@ mod tests {
 
         let manifest = SiteRouteManifest::project(
             stayhydated_site::routing::SiteUrl::new("https://example.test/project"),
-            ["/", "/demos/"],
+            ["/", "/demos/", "/guide/"],
         );
         let expected_sitemap = manifest.sitemap_xml();
         let config = WebBuildConfig::github_pages(temp.path())
@@ -684,6 +684,7 @@ mod tests {
                 &config.dx_public_dir.join("index.html"),
                 "<main>Home</main>",
             );
+            write(&config.dx_public_dir.join("guide/index.html"), "Guide");
             write(&config.dx_public_dir.join("assets/app.js"), "app");
             Ok(())
         })
@@ -693,7 +694,14 @@ mod tests {
         assert!(dist.join("index.html").is_file());
         assert!(dist.join(".nojekyll").is_file());
         assert!(dist.join("404.html").is_file());
-        assert!(dist.join("demos/index.html").is_file());
+        assert_eq!(
+            fs::read_to_string(dist.join("guide/index.html")).expect("rendered guide"),
+            "Guide"
+        );
+        assert_eq!(
+            fs::read_to_string(dist.join("demos/index.html")).expect("missing route fallback"),
+            "<main>Home</main>"
+        );
         assert!(dist.join("assets/site.css").is_file());
         assert!(dist.join("book/index.html").is_file());
         assert!(dist.join("llms/intro.md").is_file());
