@@ -194,6 +194,15 @@ def project_slug(root: Path, cargo: Table) -> str:
     workspace = require_table(cargo, "workspace", "Cargo.toml")
     workspace_package = optional_table(workspace, "package", "Cargo.toml.workspace")
     root_package = optional_table(cargo, "package", "Cargo.toml")
+    root_repository = root_package.get("repository") if root_package else None
+    if isinstance(root_repository, dict) and root_repository.get("workspace") is True:
+        if workspace_package is None or "repository" not in workspace_package:
+            raise AuditError(
+                "Cargo.toml.workspace.package.repository is required for inheritance"
+            )
+        # The inherited repository is validated once, at its workspace definition.
+        root_package = None
+
     repository_sources = (
         (workspace_package, "Cargo.toml.workspace.package"),
         (root_package, "Cargo.toml.package"),

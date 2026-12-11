@@ -2,7 +2,12 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from audit_consumer import AuditError, SHARED_PACKAGES, workspace_shared_revision
+from audit_consumer import (
+    AuditError,
+    SHARED_PACKAGES,
+    project_slug,
+    workspace_shared_revision,
+)
 
 
 class SharedRevisionTests(unittest.TestCase):
@@ -51,3 +56,32 @@ class SharedRevisionTests(unittest.TestCase):
         self.sources[name] = f"git+{self.origin}-fork#{self.revision}"
         with self.assertRaisesRegex(AuditError, name):
             self.audit()
+
+
+class ProjectSlugTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "web").mkdir()
+        (self.root / "web/Dioxus.toml").write_text(
+            '[application]\nname = "example"\n[web.app]\nbase_path = "/example/"\n',
+            encoding="utf-8",
+        )
+        self.cargo = {
+            "workspace": {"package": {"repository": "https://github.com/org/example"}},
+            "package": {"repository": {"workspace": True}},
+        }
+
+    def test_root_package_can_inherit_workspace_repository(self):
+        self.assertEqual(project_slug(self.root, self.cargo), "example")
+
+    def test_inherited_repository_must_be_defined(self):
+        del self.cargo["workspace"]["package"]["repository"]
+        with self.assertRaisesRegex(AuditError, "workspace.package.repository"):
+            project_slug(self.root, self.cargo)
+
+    def test_explicit_root_repository_must_still_match(self):
+        self.cargo["package"]["repository"] = "https://github.com/org/other"
+        with self.assertRaisesRegex(AuditError, "repository slug"):
+            project_slug(self.root, self.cargo)
