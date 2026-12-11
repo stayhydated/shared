@@ -46,6 +46,12 @@ Passing that configuration to `stayhydated_xtask::web::build` runs a release
 Dioxus Web build with static-site generation and assembles `web/dist`. Declare
 consumer-owned demo outputs with `.extra_dir(...)`.
 
+For a named package, the Pages builder uses Cargo metadata to locate
+`target/dx/<binary>/release/web/public`. It selects `default-run`, then a sole
+binary, then the package name. Without metadata it assumes the package name.
+Omitting `.package(...)` keeps the `web` output directory. For a custom target
+directory, set `dx_public_dir` explicitly on the build configuration.
+
 [adoption]: https://github.com/stayhydated/shared/blob/master/skills/use-stayhydated-github-pages/SKILL.md
 [codecov-badge]: https://codecov.io/github/stayhydated/shared/branch/master/graph/badge.svg?component=stayhydated-xtask
 [codecov]: https://app.codecov.io/github/stayhydated/shared

@@ -350,6 +350,11 @@ pub fn run() -> anyhow::Result<()> {
 }
 ```
 
+Pass the Cargo package name to `.package(...)` even when its binary has a
+different name. The builder consults Cargo metadata for the binary target.
+The standard source and distribution directories remain `web/public` and
+`web/dist`.
+
 Use explicit inputs only when the consumer needs them:
 
 ```rust
