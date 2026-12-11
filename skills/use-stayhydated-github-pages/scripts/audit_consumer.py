@@ -425,17 +425,22 @@ def check_dist(
         raise AuditError(f"failed to read web/dist/sitemap.xml: {error}") from error
 
     namespace = {"sitemap": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    locations = sitemap_root.findall("sitemap:url/sitemap:loc", namespace)
-    if not locations:
+    entries = sitemap_root.findall("sitemap:url", namespace)
+    if not entries:
         raise AuditError("web/dist/sitemap.xml contains no URL locations")
 
     site_origin = (site_url.scheme.lower(), site_url.netloc.lower())
     site_prefix = site_url.path
-    for location in locations:
-        if not location.text:
+    for index, entry in enumerate(entries, start=1):
+        locations = entry.findall("sitemap:loc", namespace)
+        if len(locations) != 1:
+            raise AuditError(
+                f"web/dist/sitemap.xml URL entry {index} must have exactly one location"
+            )
+        location_text = (locations[0].text or "").strip()
+        if not location_text:
             raise AuditError("web/dist/sitemap.xml contains an empty URL location")
 
-        location_text = location.text.strip()
         location_url = urlparse(location_text)
         location_origin = (
             location_url.scheme.lower(),
@@ -453,11 +458,13 @@ def check_dist(
 
         relative = path.removeprefix(site_prefix)
         output = dist / relative
-        expected = output / "index.html" if path.endswith("/") else output
+        expected = (
+            output / "index.html" if path.endswith("/") or output.is_dir() else output
+        )
         if not expected.is_file():
             raise AuditError(
                 f"sitemap URL {location_text} has no output at "
-                f"{expected.relative_to(root)}"
+                f"{expected.relative_to(root).as_posix()}"
             )
 
 
