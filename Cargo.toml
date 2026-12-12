@@ -8,6 +8,7 @@ members = [
   "crates/stayhydated-dioxus",
   "crates/stayhydated-dioxus-core",
   "crates/stayhydated-site",
+  "crates/stayhydated-site/data",
   "crates/stayhydated-xtask",
 ]
 resolver = "3"
@@ -45,6 +46,7 @@ ratzilla = "0.3.1"
 stayhydated-dioxus = { path = "crates/stayhydated-dioxus", version = "0.2.1" }
 stayhydated-dioxus-core = { path = "crates/stayhydated-dioxus-core", version = "0.2.1" }
 stayhydated-site = { path = "crates/stayhydated-site", version = "0.2.1" }
+stayhydated-site-data = { path = "crates/stayhydated-site/data", version = "0.2.1" }
 stayhydated-xtask = { path = "crates/stayhydated-xtask", version = "0.2.1" }
 strum = "0.28.0"
 sum-numbers-ai-dummy = { path = "dummy/sum-numbers-ai-dummy", version = "0.2.1" }

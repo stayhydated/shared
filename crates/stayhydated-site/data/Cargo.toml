@@ -1,0 +1,20 @@
+[package]
+name = "stayhydated-site-data"
+description = "Shared route and sitemap data for site and xtask"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[features]
+dioxus = [ "dep:dioxus" ]
+
+[dependencies]
+derive_more = { features = [ "from" ], workspace = true }
+dioxus = { features = [ "cli-config", "router" ], optional = true, workspace = true }
+quick-xml = { workspace = true }
+
+[lints]
+workspace = true

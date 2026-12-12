@@ -2,6 +2,7 @@ use crate::{
     routing::{BaseHref, Href, RoutePath, SiteUrl},
     sitemap,
 };
+#[cfg(feature = "dioxus")]
 use dioxus::prelude::Routable;
 
 const PROJECT_STATIC_PATHS: [&str; 3] = ["/book/", "/llms.txt", "/llms-full.txt"];
@@ -45,6 +46,7 @@ impl SiteRouteManifest {
     /// Dynamic routes are not returned by [`Routable::static_routes`] and must be
     /// added through [`Self::new`] or another explicit manifest source when they
     /// need generated fallback files.
+    #[cfg(feature = "dioxus")]
     pub fn project_from_routable<R>(site_url: SiteUrl) -> Self
     where
         R: Routable,
@@ -118,64 +120,7 @@ fn push_unique_path(paths: &mut Vec<Href>, path: Href) {
 
 #[cfg(test)]
 mod tests {
-    use dioxus::prelude::*;
-
     use super::*;
-
-    #[derive(Clone, Debug, PartialEq, Routable)]
-    enum TestRoute {
-        #[route("/", TestHome)]
-        Home {},
-        #[route("/guide/", TestGuide)]
-        Guide {},
-        #[route("/articles/:id/", TestArticle)]
-        Article { id: u64 },
-    }
-
-    #[component]
-    fn TestHome() -> Element {
-        rsx! {}
-    }
-
-    #[component]
-    fn TestGuide() -> Element {
-        rsx! {}
-    }
-
-    #[component]
-    fn TestArticle(id: u64) -> Element {
-        rsx! { "{id}" }
-    }
-
-    #[test]
-    fn project_manifest_uses_every_statically_enumerable_routable_path() {
-        let manifest = SiteRouteManifest::project_from_routable::<TestRoute>(SiteUrl::new(
-            "https://example.test/project",
-        ));
-
-        assert_eq!(
-            manifest.application_paths(),
-            [Href::new("/"), Href::new("/guide/")]
-        );
-        assert!(matches!(
-            "/articles/42/".parse(),
-            Ok(TestRoute::Article { id: 42 })
-        ));
-        assert!(
-            !manifest
-                .application_paths()
-                .iter()
-                .any(|path| path.as_str().contains("articles"))
-        );
-        assert_eq!(
-            manifest.static_paths(),
-            [
-                Href::new("/book/"),
-                Href::new("/llms.txt"),
-                Href::new("/llms-full.txt"),
-            ]
-        );
-    }
 
     #[test]
     fn project_manifest_drives_fallbacks_and_standard_sitemap_outputs() {

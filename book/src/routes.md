@@ -5,6 +5,11 @@ task. This keeps application fallback pages and sitemap destinations aligned.
 `stayhydated-site` owns the manifest, routing types, sitemap rendering, and
 generated-route-cache helpers.
 
+The standalone `stayhydated-xtask` package uses the same manifest data without
+pulling in Dioxus. Importing a web library into your build task also brings
+in that library's dependencies. Disabling default features on
+`stayhydated-site` keeps its browser helpers available.
+
 ## Separate application and static paths
 
 Application paths receive fallback `index.html` files during assembly. Static

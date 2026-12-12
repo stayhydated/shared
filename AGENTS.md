@@ -13,7 +13,7 @@ crate's `src/lib.rs` for its public exports.
 | --- | --- |
 | Generic Dioxus components and visual assets | `crates/stayhydated-dioxus-core/src/`; render tests and `tests/pass/` cover public component use |
 | Project identity, configured shells, and presets | `crates/stayhydated-dioxus/src/`; module and render tests cover `Project`, `ProjectSite`, and wrappers |
-| Base paths, route manifests, sitemaps, and route caches | `crates/stayhydated-site/src/`; adjacent module tests define path and output behavior |
+| Base paths, route manifests, sitemaps, and route caches | `crates/stayhydated-site/data/src/` for routing and sitemap data and `crates/stayhydated-site/src/` for launch and route caches. Adjacent module tests define path and output behavior. |
 | Reusable build and preview helpers | `crates/stayhydated-xtask/src/`; each module owns its command contract, embedded assets, and tests |
 | Public workspace user guide | `book/src/`; covers the four shared packages and their consumer workflow |
 | Dummy arithmetic contract | `dummy/sum-numbers-ai-dummy/src/lib.rs`; consumed by the Dioxus, Ratzilla, Bevy, and GPUI clients |

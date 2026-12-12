@@ -10,13 +10,13 @@ repository.workspace = true
 readme = "README.md"
 
 [dependencies]
-derive_more = { features = [ "from" ], workspace = true }
 dioxus = { features = [ "cli-config", "launch", "router", "web" ], workspace = true }
-quick-xml = { workspace = true }
+stayhydated-site-data = { features = [ "dioxus" ], workspace = true }
 
 [dev-dependencies]
 dioxus = { features = [ "macro", "signals" ], workspace = true }
 proptest = { default-features = false, features = [ "std" ], version = "1.12.0" }
+quick-xml = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]
