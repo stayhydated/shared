@@ -212,7 +212,7 @@ fn launch(cx: &mut App) {
         let view = cx.new(|cx| SumDemo::new(window, cx));
         cx.new(|cx| Root::new(view, window, cx).bg(cx.theme().background))
     })
-    .expect("the GPUI demo window should open");
+    .detach_and_log_err(cx);
     cx.activate(true);
 }
 
