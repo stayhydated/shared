@@ -5,7 +5,7 @@ use std::process::Command;
 use anyhow::{Context as _, bail};
 use bon::Builder;
 use cargo_metadata::MetadataCommand;
-use stayhydated_site::SiteRouteManifest;
+use stayhydated_site_data::SiteRouteManifest;
 use strum::IntoStaticStr;
 use walkdir::WalkDir;
 
@@ -668,7 +668,7 @@ mod tests {
     #[test]
     fn github_pages_config_tracks_the_route_manifest() {
         let manifest = SiteRouteManifest::project(
-            stayhydated_site::routing::SiteUrl::new("https://example.test/project"),
+            stayhydated_site_data::routing::SiteUrl::new("https://example.test/project"),
             ["/", "/demos/", "/zh/demos/"],
         );
         let config = WebBuildConfig::github_pages("/workspace")
@@ -698,7 +698,7 @@ mod tests {
     #[test]
     fn github_pages_builder_tracks_custom_inputs() {
         let manifest = SiteRouteManifest::new(
-            stayhydated_site::routing::SiteUrl::new("https://example.test/project"),
+            stayhydated_site_data::routing::SiteUrl::new("https://example.test/project"),
             ["/"],
         );
         let config = WebBuildConfig::github_pages("/workspace")
@@ -786,7 +786,7 @@ mod tests {
         write(&public.join("llms-full.txt"), "Full");
 
         let manifest = SiteRouteManifest::project(
-            stayhydated_site::routing::SiteUrl::new("https://example.test/project"),
+            stayhydated_site_data::routing::SiteUrl::new("https://example.test/project"),
             ["/", "/demos/", "/guide/"],
         );
         let expected_sitemap = manifest.sitemap_xml();

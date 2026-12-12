@@ -11361,11 +11361,20 @@ dependencies = [
 name = "stayhydated-site"
 version = "0.2.1"
 dependencies = [
- "derive_more",
  "dioxus",
  "proptest",
  "quick-xml 0.42.0",
+ "stayhydated-site-data",
  "tempfile",
+]
+
+[[package]]
+name = "stayhydated-site-data"
+version = "0.2.1"
+dependencies = [
+ "derive_more",
+ "dioxus",
+ "quick-xml 0.42.0",
 ]
 
 [[package]]
@@ -11380,7 +11389,7 @@ dependencies = [
  "pathdiff",
  "percent-encoding",
  "pulldown-cmark",
- "stayhydated-site",
+ "stayhydated-site-data",
  "strum",
  "tempfile",
  "walkdir 3.1.0",

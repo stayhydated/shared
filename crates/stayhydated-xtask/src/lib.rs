@@ -30,6 +30,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn standalone_xtask_does_not_build_dioxus() {
+        // The workspace test build unifies features with the browser crates.
+        let tree = std::process::Command::new(env!("CARGO"))
+            .args([
+                "tree",
+                "--locked",
+                "--package",
+                env!("CARGO_PKG_NAME"),
+                "--edges=normal,build",
+                "--prefix=none",
+                "--color=never",
+            ])
+            .output()
+            .expect("run cargo tree");
+        assert!(
+            tree.status.success(),
+            "{}",
+            String::from_utf8_lossy(&tree.stderr)
+        );
+        for package in String::from_utf8_lossy(&tree.stdout).lines() {
+            assert!(
+                !package.starts_with("dioxus ") && !package.starts_with("dioxus-"),
+                "standalone xtask pulled in {package}"
+            );
+        }
+    }
+
+    #[test]
     fn resolves_workspace_roots_from_metadata_and_manifest_directory() {
         let metadata_root = workspace_root_from_xtask_manifest()
             .expect("current workspace metadata should resolve");

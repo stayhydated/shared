@@ -15,6 +15,10 @@ directly used shared packages on the same revision. Web assembly invokes the
 consumer's Dioxus 0.7 Web build with `--locked`; it requires an up-to-date consumer
 `Cargo.lock` and generated inputs.
 
+The standalone package uses the shared route and sitemap data without
+compiling Dioxus. An xtask that imports a Dioxus web library for its route
+manifest still builds that library and its browser dependencies.
+
 ## Example
 
 For a consumer using the standard `web/` layout, construct a build plan from

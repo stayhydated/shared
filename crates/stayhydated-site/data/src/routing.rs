@@ -155,6 +155,7 @@ pub fn base_href(base_path: Option<&BasePath>) -> BaseHref {
 }
 
 /// Resolves the base href supplied by the Dioxus CLI for the current web build.
+#[cfg(feature = "dioxus")]
 pub fn dioxus_base_href() -> BaseHref {
     let base_path = dioxus::cli_config::base_path();
     let base_path = base_path.as_deref().map(BasePath::new);
