@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use mdbook_driver::MDBook;
 use mdbook_driver::book::BookItem;
 use path_slash::PathExt as _;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
-use pulldown_cmark::{Event, LinkType, Parser, Tag};
+use pulldown_cmark::{Event, LinkType, Parser, RefDefs, Tag, TagEnd};
 
 // Keep URL path separators and unreserved characters in the Markdown link.
 const CHAPTER_PATH: &AsciiSet = &NON_ALPHANUMERIC
@@ -201,6 +201,61 @@ fn linked_chapter(source: &str, destination: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
+// Reference labels are document-wide in Markdown. Give repeated definitions
+// a fresh label and update the uses parsed in that same chapter only.
+fn scope_references(
+    content: &str,
+    chapter_number: usize,
+    definitions: &RefDefs<'_>,
+    seen: &mut HashSet<String>,
+    edits: &mut BTreeMap<usize, (usize, String)>,
+) {
+    let mut aliases = HashMap::new();
+    for (label, definition) in definitions.iter() {
+        if seen.insert(label.to_lowercase()) {
+            continue;
+        }
+        let start = definition.span.start;
+        let Some(end) = content[definition.span.clone()].find("]:") else {
+            continue;
+        };
+        let mut alias = format!("llms-ref-{chapter_number}-{start}");
+        while definitions.get(&alias).is_some() || !seen.insert(alias.clone()) {
+            alias.push('-');
+        }
+        edits.insert(start + 1, (start + end, alias.clone()));
+        aliases.insert(start, alias);
+    }
+    if aliases.is_empty() {
+        return;
+    }
+    for (event, span) in Parser::new(content).into_offset_iter() {
+        let Event::Start(Tag::Link { link_type, id, .. } | Tag::Image { link_type, id, .. }) =
+            event
+        else {
+            continue;
+        };
+        let Some(alias) = definitions
+            .get(&id)
+            .and_then(|def| aliases.get(&def.span.start))
+        else {
+            continue;
+        };
+        let start = match link_type {
+            LinkType::Reference => {
+                let Some(pos) = content[span.clone()].rfind("][") else {
+                    continue;
+                };
+                span.start + pos + 1
+            },
+            LinkType::Collapsed => span.end - 2,
+            LinkType::Shortcut => span.end,
+            _ => continue,
+        };
+        edits.insert(start, (span.end, format!("[{alias}]")));
+    }
+}
+
 fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) -> String {
     let paths: HashSet<_> = chapters
         .iter()
@@ -210,11 +265,19 @@ fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) ->
     let mut output = String::new();
     output.push_str("## Docs\n\n");
 
-    for chapter in chapters {
+    let mut labels = HashSet::new();
+    for (index, chapter) in chapters.iter().enumerate() {
         // References can share a definition or point backwards. Edit its source once,
-        // in document order, leaving code, labels, titles and unrelated URLs intact.
+        // in document order, leaving code, display text and titles intact.
         let mut edits = BTreeMap::new();
         let mut events = Parser::new(chapter.content).into_offset_iter();
+        scope_references(
+            chapter.content,
+            index + 1,
+            events.reference_definitions(),
+            &mut labels,
+            &mut edits,
+        );
         while let Some((event, span)) = events.next() {
             let Event::Start(Tag::Link {
                 dest_url,
@@ -235,12 +298,18 @@ fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) ->
             // Recover the original path only inside this link or its definition.
             let range = chapter.content.substr_range(path).or_else(|| {
                 let (source, marker) = if link_type == LinkType::Inline {
-                    (&chapter.content[span], "](")
+                    // Skip the label, which can itself contain Markdown examples.
+                    let label_end = events
+                        .by_ref()
+                        .take_while(|(event, _)| *event != Event::End(TagEnd::Link))
+                        .last()
+                        .map_or(span.start, |(_, child)| child.end);
+                    (&chapter.content[label_end..span.end], "](")
                 } else {
                     let definition = events.reference_definitions().get(&id)?;
                     (&chapter.content[definition.span.clone()], "]:")
                 };
-                let destination = source.rsplit_once(marker)?.1.trim_start();
+                let destination = source.split_once(marker)?.1.trim_start();
                 let destination = destination.strip_prefix('<').unwrap_or(destination);
                 let suffix = destination.strip_prefix(path)?;
                 if !suffix.starts_with(['?', '#']) {
@@ -249,15 +318,15 @@ fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) ->
                 chapter.content.substr_range(&destination[..path.len()])
             });
             if let Some(range) = range {
-                edits.insert(range.start, (range.end, target));
+                let path = utf8_percent_encode(&target, CHAPTER_PATH);
+                edits.insert(range.start, (range.end, format!("{directory}/{path}")));
             }
         }
 
         let mut cursor = 0;
-        for (start, (end, target)) in edits {
+        for (start, (end, replacement)) in edits {
             output.push_str(&chapter.content[cursor..start]);
-            let path = utf8_percent_encode(&target, CHAPTER_PATH);
-            output.push_str(&format!("{directory}/{path}"));
+            output.push_str(&replacement);
             cursor = end;
         }
         output.push_str(&chapter.content[cursor..]);
@@ -356,7 +425,7 @@ mod tests {
         write_book(&book);
         let intro = concat!(
             "[Setup](./guide/setup.md?mode=all#install \"Read more\")\n\n",
-            "[guide/setup.md](<guide/setup.md?lang=en&amp;mode=all#install> \"guide/setup.md\")\n\n",
+            "[guide/setup.md](<guide/setup.md?lang=en&amp;mode=all#install> \"[title](guide/setup.md?x)\")\n\n",
             "`[Example](guide/setup.md)`\n\n",
             "[Elsewhere](https://example.com/guide/setup.md)\n",
         );
@@ -393,9 +462,48 @@ mod tests {
         assert_eq!(resolved, [setup, setup, intro, intro]);
         assert!(full.contains("chapters/guide/setup.md?mode=all#install"));
         assert!(full.contains(
-            "[guide/setup.md](<chapters/guide/setup.md?lang=en&amp;mode=all#install> \"guide/setup.md\")"
+            "[guide/setup.md](<chapters/guide/setup.md?lang=en&amp;mode=all#install> \"[title](guide/setup.md?x)\")"
         ));
         assert!(full.contains("[intro]: chapters/introduction.md?lang=en&amp;mode=all#start"));
+    }
+
+    #[test]
+    fn repeated_reference_labels_keep_their_chapter_destinations() {
+        let chapters = [
+            chapter(
+                "Intro",
+                "intro.md",
+                "[Read][Next]\n\n[Next]: guide/setup.md\n",
+            ),
+            chapter(
+                "Setup",
+                "guide/setup.md",
+                concat!(
+                    "[Read][NEXT] [next][] [Next] `[next]`\n\n",
+                    "[next]: ../intro.md?x=1&amp;y=2 \"Back\"\n",
+                ),
+            ),
+        ];
+        let output = build_llms_full_txt(&chapters, "docs");
+        let links: Vec<_> = Parser::new(&output)
+            .filter_map(|event| {
+                if let Event::Start(Tag::Link {
+                    dest_url, title, ..
+                }) = event
+                {
+                    Some((dest_url.into_string(), title.into_string()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(links.len(), 4);
+        assert_eq!(links[0].0, "docs/guide/setup.md");
+        for (url, title) in &links[1..] {
+            assert_eq!(url, "docs/intro.md?x=1&y=2");
+            assert_eq!(title, "Back");
+        }
+        assert!(output.contains("`[next]`"));
     }
 
     #[test]
