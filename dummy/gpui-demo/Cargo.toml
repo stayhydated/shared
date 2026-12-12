@@ -12,6 +12,7 @@ autobins = false
 [[example]]
 name = "gpui-demo"
 path = "src/main.rs"
+test = true
 
 [dependencies]
 gpui-kit = { workspace = true }

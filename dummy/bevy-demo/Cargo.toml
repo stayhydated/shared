@@ -12,6 +12,7 @@ autobins = false
 [[example]]
 name = "bevy-demo"
 path = "src/main.rs"
+test = true
 
 [dependencies]
 bevy = { workspace = true }
