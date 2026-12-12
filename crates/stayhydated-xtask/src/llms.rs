@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -8,7 +9,7 @@ use mdbook_driver::MDBook;
 use mdbook_driver::book::BookItem;
 use path_slash::PathExt as _;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
-use pulldown_cmark::{Event, Parser, Tag};
+use pulldown_cmark::{Event, LinkType, Parser, Tag};
 
 // Keep URL path separators and unreserved characters in the Markdown link.
 const CHAPTER_PATH: &AsciiSet = &NON_ALPHANUMERIC
@@ -179,16 +180,22 @@ fn linked_chapter(source: &str, destination: &str) -> Option<String> {
     let mut parts: Vec<_> = source
         .split('/')
         .filter(|part| !matches!(*part, "" | "."))
+        .map(Cow::Borrowed)
         .collect();
     parts.pop();
-    let decoded = percent_decode_str(destination).decode_utf8().ok()?;
-    for part in decoded.split('/') {
+    for part in destination.split('/') {
         match part {
             "." | "" => {},
             ".." => {
                 parts.pop()?;
             },
-            name => parts.push(name),
+            _ => {
+                let name = percent_decode_str(part).decode_utf8().ok()?;
+                if name.contains(['/', '\\', '\0']) || matches!(name.as_ref(), "." | "..") {
+                    return None;
+                }
+                parts.push(name);
+            },
         }
     }
     Some(parts.join("/"))
@@ -207,15 +214,41 @@ fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) ->
         // References can share a definition or point backwards. Edit its source once,
         // in document order, leaving code, labels, titles and unrelated URLs intact.
         let mut edits = BTreeMap::new();
-        for event in Parser::new(chapter.content) {
-            let Event::Start(Tag::Link { dest_url, .. }) = event else {
+        let mut events = Parser::new(chapter.content).into_offset_iter();
+        while let Some((event, span)) = events.next() {
+            let Event::Start(Tag::Link {
+                dest_url,
+                link_type,
+                id,
+                ..
+            }) = event
+            else {
                 continue;
             };
             let path = dest_url.split(['?', '#']).next().unwrap_or_default();
-            if let Some(target) = linked_chapter(&chapter.path, path)
-                && paths.contains(target.as_str())
-                && let Some(range) = chapter.content.substr_range(path)
-            {
+            let Some(target) =
+                linked_chapter(&chapter.path, path).filter(|p| paths.contains(p.as_str()))
+            else {
+                continue;
+            };
+            // Unescaping an entity in the query makes the parser copy the entire URL.
+            // Recover the original path only inside this link or its definition.
+            let range = chapter.content.substr_range(path).or_else(|| {
+                let (source, marker) = if link_type == LinkType::Inline {
+                    (&chapter.content[span], "](")
+                } else {
+                    let definition = events.reference_definitions().get(&id)?;
+                    (&chapter.content[definition.span.clone()], "]:")
+                };
+                let destination = source.rsplit_once(marker)?.1.trim_start();
+                let destination = destination.strip_prefix('<').unwrap_or(destination);
+                let suffix = destination.strip_prefix(path)?;
+                if !suffix.starts_with(['?', '#']) {
+                    return None;
+                }
+                chapter.content.substr_range(&destination[..path.len()])
+            });
+            if let Some(range) = range {
                 edits.insert(range.start, (range.end, target));
             }
         }
@@ -323,10 +356,14 @@ mod tests {
         write_book(&book);
         let intro = concat!(
             "[Setup](./guide/setup.md?mode=all#install \"Read more\")\n\n",
+            "[guide/setup.md](<guide/setup.md?lang=en&amp;mode=all#install> \"guide/setup.md\")\n\n",
             "`[Example](guide/setup.md)`\n\n",
             "[Elsewhere](https://example.com/guide/setup.md)\n",
         );
-        let setup = "[Back][intro] or [again][intro]\n\n[intro]: ../introduction.md#start\n";
+        let setup = concat!(
+            "[Back][intro] or [again][intro]\n\n",
+            "[intro]: ../introduction.md?lang=en&amp;mode=all#start\n",
+        );
         fs::write(book.join("src/introduction.md"), intro).expect("write introduction");
         fs::write(book.join("src/guide/setup.md"), setup).expect("write setup");
 
@@ -353,9 +390,33 @@ mod tests {
                 );
             }
         }
-        assert_eq!(resolved, [setup, intro, intro]);
+        assert_eq!(resolved, [setup, setup, intro, intro]);
         assert!(full.contains("chapters/guide/setup.md?mode=all#install"));
-        assert!(full.contains("chapters/introduction.md#start"));
+        assert!(full.contains(
+            "[guide/setup.md](<chapters/guide/setup.md?lang=en&amp;mode=all#install> \"guide/setup.md\")"
+        ));
+        assert!(full.contains("[intro]: chapters/introduction.md?lang=en&amp;mode=all#start"));
+    }
+
+    #[test]
+    fn combined_links_decode_each_filename_once() {
+        let chapters = [
+            chapter(
+                "Intro",
+                "intro.md",
+                concat!(
+                    "[Café](guide/Caf%C3%A9%20100%2520.md?a=1&amp;b=2#start)\n",
+                    "[Other](guide%2FCaf%C3%A9%20100%2520.md)\n",
+                ),
+            ),
+            chapter("Café", "guide/Café 100%20.md", "# Café"),
+        ];
+        let output = build_llms_full_txt(&chapters, "docs mirror");
+        assert!(
+            output
+                .contains("[Café](docs%20mirror/guide/Caf%C3%A9%20100%2520.md?a=1&amp;b=2#start)")
+        );
+        assert!(output.contains("[Other](guide%2FCaf%C3%A9%20100%2520.md)"));
     }
 
     #[test]
