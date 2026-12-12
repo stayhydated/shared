@@ -17,6 +17,10 @@ function isFile(path) {
 }
 
 export function resolveFile(root, pathname) {
+  return resolveRoute(root, pathname)?.path ?? null;
+}
+
+function resolveRoute(root, pathname) {
   // Decode filenames once without turning encoded separators into new path segments.
   if (/%(?:2f|5c|00)/i.test(pathname)) {
     return null;
@@ -29,10 +33,10 @@ export function resolveFile(root, pathname) {
   }
   const directPath = safeJoin(root, relativePath);
   if (isFile(directPath)) {
-    return directPath;
+    return { path: directPath, isDirectoryIndex: false };
   }
   const indexPath = join(directPath, "index.html");
-  return isFile(indexPath) ? indexPath : null;
+  return isFile(indexPath) ? { path: indexPath, isDirectoryIndex: true } : null;
 }
 
 function isAddressInUse(error) {
@@ -44,29 +48,36 @@ function isAddressInUse(error) {
   );
 }
 
-function fetch(request) {
+export function previewResponse(distDir, basePath, request) {
   const url = new URL(request.url);
 
   if (basePath && url.pathname === "/") {
-    return Response.redirect(new URL(`${basePath}/`, url), 302);
+    url.pathname = `${basePath}/`;
+    return Response.redirect(url, 302);
   }
 
-  const rootAsset = resolveFile(distDir, url.pathname);
+  const rootAsset =
+    url.pathname.startsWith("/assets/") || url.pathname === "/dx-components-theme.css"
+      ? resolveRoute(distDir, url.pathname)
+      : null;
   if (
-    rootAsset &&
-    (url.pathname.startsWith("/assets/") || url.pathname === "/dx-components-theme.css")
+    !rootAsset &&
+    basePath &&
+    url.pathname !== basePath &&
+    !url.pathname.startsWith(`${basePath}/`)
   ) {
-    return new Response(Bun.file(rootAsset));
-  }
-
-  if (basePath && url.pathname !== basePath && !url.pathname.startsWith(`${basePath}/`)) {
     return new Response("Not Found", { status: 404 });
   }
 
   const sitePath = basePath ? url.pathname.slice(basePath.length) || "/" : url.pathname;
-  const resolvedPath = resolveFile(distDir, sitePath);
-  if (resolvedPath) {
-    return new Response(Bun.file(resolvedPath));
+  const route = rootAsset ?? resolveRoute(distDir, sitePath);
+  if (route) {
+    // Browsers resolve sibling links against the parent of a slashless URL.
+    if (route.isDirectoryIndex && !url.pathname.endsWith("/")) {
+      url.pathname += "/";
+      return Response.redirect(url, 302);
+    }
+    return new Response(Bun.file(route.path));
   }
 
   const fallback = join(distDir, "404.html");
@@ -78,7 +89,11 @@ function fetch(request) {
 function serve(port) {
   for (let candidatePort = port; candidatePort <= 65535; candidatePort += 1) {
     try {
-      return Bun.serve({ hostname: host, port: candidatePort, fetch });
+      return Bun.serve({
+        hostname: host,
+        port: candidatePort,
+        fetch: (request) => previewResponse(distDir, basePath, request),
+      });
     } catch (error) {
       if (!isAddressInUse(error)) {
         throw error;
