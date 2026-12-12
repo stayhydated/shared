@@ -6,6 +6,8 @@ from audit_consumer import (
     AuditError,
     SHARED_PACKAGES,
     check_dist,
+    check_justfile,
+    check_web_source_contract,
     project_slug,
     workspace_shared_revision,
 )
@@ -88,6 +90,57 @@ class ProjectSlugTests(unittest.TestCase):
             project_slug(self.root, self.cargo)
 
 
+class WebPackageTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "web/src").mkdir(parents=True)
+        (self.root / "xtask/src/commands").mkdir(parents=True)
+        (self.root / "web/src/main.rs").write_text(
+            "fn main() { stayhydated_site::launch(acme_web::App); }", encoding="utf-8"
+        )
+        (self.root / "web/src/lib.rs").write_text("pub fn route_manifest() {}", encoding="utf-8")
+        (self.root / "web/Cargo.toml").write_text(
+            '[package]\nname = "acme-web"\n'
+            '[dependencies]\ndioxus = { features = ["web"] }\n',
+            encoding="utf-8",
+        )
+
+    def check_routes(self, crate):
+        (self.root / "xtask/src/commands/build_web.rs").write_text(
+            f'config.package("acme-web").route_manifest({crate}::route_manifest())',
+            encoding="utf-8",
+        )
+        check_web_source_contract(self.root)
+
+    def check_serve(self, package):
+        (self.root / "justfile").write_text(
+            "web-build:\n    cargo xtask build web\n"
+            f"web: web-build\n    dx serve --package {package}\n"
+            "web-preview: web-build\n    cargo xtask preview web\n",
+            encoding="utf-8",
+        )
+        check_justfile(self.root)
+
+    def test_serve_uses_cargo_package_name(self):
+        self.check_serve("acme-web")
+        for package in ("web", "acme_web"):
+            with self.subTest(package=package), self.assertRaisesRegex(AuditError, "acme-web"):
+                self.check_serve(package)
+
+    def test_route_manifest_uses_library_name_or_web_alias(self):
+        self.check_routes("acme_web")
+        self.check_routes("web")
+        with self.assertRaisesRegex(AuditError, "route manifest"):
+            self.check_routes("other")
+
+    def test_explicit_library_name(self):
+        with (self.root / "web/Cargo.toml").open("a", encoding="utf-8") as manifest:
+            manifest.write('[lib]\nname = "portal"\n')
+        self.check_routes("portal")
+
+
 class SitemapOutputTests(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
@@ -119,6 +172,34 @@ class SitemapOutputTests(unittest.TestCase):
         (self.dist / "guide").mkdir()
         with self.assertRaisesRegex(AuditError, "guide/index.html"):
             self.audit(f"<url><loc>{self.site}guide</loc></url>")
+
+    def test_encoded_sitemap_paths_match_preview_filenames(self):
+        directory = self.dist / "docs mirror"
+        directory.mkdir()
+        (directory / "index.html").touch()
+        (directory / "École #1 (50%).md").touch()
+        (self.dist / "C++ 100%20.md").touch()
+        for path in (
+            "docs%20mirror/",
+            "docs%20mirror/%C3%89cole%20%231%20%2850%25%29.md?lang=fr#intro",
+            "C++%20100%2520.md",
+        ):
+            with self.subTest(path=path):
+                self.audit(f"<url><loc>{self.site}{path}</loc></url>")
+
+    def test_missing_encoded_output_reports_original_url_and_decoded_file(self):
+        url = f"{self.site}Missing%20chapter.md"
+        with self.assertRaises(AuditError) as error:
+            self.audit(f"<url><loc>{url}</loc></url>")
+        self.assertIn(url, str(error.exception))
+        self.assertIn("web/dist/Missing chapter.md", str(error.exception))
+
+    def test_invalid_filename_encoding_does_not_match_a_different_file(self):
+        (self.dist / "50%.md").touch()
+        (self.dist / "\ufffdcole.md").touch()
+        for path in ("50%.md", "%C9cole.md", "assets%2Fdx-components-theme.css"):
+            with self.subTest(path=path), self.assertRaises(AuditError):
+                self.audit(f"<url><loc>{self.site}{path}</loc></url>")
 
     def test_each_url_needs_one_location_even_when_other_entries_are_valid(self):
         for body in ("", f"<loc>{self.site}</loc><loc>{self.site}</loc>"):
