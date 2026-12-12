@@ -35,6 +35,12 @@ generation and `--locked`. It assembles `web/dist`, copies available book, LLM,
 and public assets, writes application fallbacks and `404.html`, and renders the
 manifest's sitemap. A declared output must exist before assembly.
 
+When you pass a package name, the builder looks for Dioxus output under
+`target/dx/<binary>/release/web/public`. It reads Cargo metadata to select the
+package's `default-run` or sole binary. Otherwise it uses the package name,
+including when metadata is unavailable. If you omit the package, the binary
+defaults to `web`.
+
 The [dummy build task][dummy-build] demonstrates an explicit layout. For the
 standard layout, use the [adoption reference][adoption] rather than copying the
 dummy application's paths into your consumer.

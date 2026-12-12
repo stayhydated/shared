@@ -122,7 +122,9 @@ pub fn build(config: &TrunkDemoBuildConfig) -> anyhow::Result<()> {
         bail!("Trunk demo build requires {}", index.display());
     }
 
-    let output_dir = config.output_dir();
+    // Resolve the output before Trunk changes to the example directory.
+    let output_dir = std::path::absolute(config.output_dir())
+        .context("failed to resolve Trunk output directory")?;
     if output_dir.exists() {
         fs::remove_dir_all(&output_dir)
             .with_context(|| format!("failed to clean {}", output_dir.display()))?;
@@ -601,15 +603,16 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn build_runs_trunk_and_verifies_generated_assets() {
-        let temp = tempfile::tempdir().expect("temporary directory should be created");
+        let temp = tempfile::tempdir_in(".").expect("temporary directory should be created");
         write(
             &temp.path().join("examples/demo/index.html"),
             "<html></html>",
         );
-        let fake_trunk = temp.path().join("fake-trunk");
+        let fake_trunk =
+            std::path::absolute(temp.path().join("fake-trunk")).expect("absolute program");
         write_fake_trunk(&fake_trunk);
         let config = TrunkDemoBuildConfig::builder()
-            .workspace_root(temp.path())
+            .workspace_root(temp.path().file_name().expect("relative workspace root"))
             .example_dir("examples/demo")
             .output_dir("web/public/demo")
             .example_name("demo")

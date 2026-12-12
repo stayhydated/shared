@@ -4,6 +4,7 @@ use std::process::Command;
 
 use anyhow::{Context as _, bail};
 use bon::Builder;
+use cargo_metadata::MetadataCommand;
 use stayhydated_site::SiteRouteManifest;
 use strum::IntoStaticStr;
 use walkdir::WalkDir;
@@ -194,6 +195,7 @@ impl WebBuildConfigBuilder {
 
     pub fn build(self) -> WebBuildConfig {
         let dist_dir = self.dist_dir();
+        let dx_public_dir = self.dx_public_dir();
         let dioxus_command = DioxusBuildCommand::web_static_site(self.package);
 
         let mut copy_dirs = Vec::new();
@@ -238,7 +240,7 @@ impl WebBuildConfigBuilder {
                     .unwrap_or_else(|| self.workspace_root.clone()),
             )
             .dioxus_command(dioxus_command)
-            .dx_public_dir(self.workspace_root.join("target/dx/web/release/web/public"))
+            .dx_public_dir(dx_public_dir)
             .dist_dir(dist_dir)
             .copy_dirs(copy_dirs)
             .copy_files(copy_files)
@@ -246,6 +248,49 @@ impl WebBuildConfigBuilder {
             .maybe_route_manifest(self.route_manifest)
             .write_404_from_index(true)
             .build()
+    }
+
+    fn dx_public_dir(&self) -> PathBuf {
+        let binary = self.package.as_ref().map(|package| {
+            self.binary_name(package)
+                .unwrap_or_else(|| package.0.clone())
+        });
+        // Only a package or target name may select the directory cleared before a build.
+        let name = binary.as_deref().filter(|name| {
+            !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+        });
+        self.workspace_root
+            .join("target/dx")
+            .join(name.unwrap_or("web"))
+            .join("release/web/public")
+    }
+
+    fn binary_name(&self, package: &PackageName) -> Option<String> {
+        // A build plan can also be constructed before the workspace exists.
+        if !self.workspace_root.join("Cargo.toml").is_file() {
+            return None;
+        }
+        let metadata = MetadataCommand::new()
+            .current_dir(&self.workspace_root)
+            .no_deps()
+            .other_options(vec!["--locked".to_owned()])
+            .exec()
+            .ok()?;
+        let selected = metadata
+            .packages
+            .iter()
+            .find(|p| p.name.as_str() == package.0)?;
+
+        // dx 0.7 uses default-run, then a sole binary, then the package name.
+        if let Some(default) = &selected.default_run {
+            return Some(default.clone());
+        }
+        let mut bins = selected.targets.iter().filter(|target| target.is_bin());
+        let first = bins.next()?;
+        bins.next().is_none().then(|| first.name.clone())
     }
 
     fn dist_dir(&self) -> PathBuf {
@@ -365,7 +410,7 @@ where
             continue;
         };
         let destination = dist_dir.join(relative_index);
-        if destination == root_index {
+        if destination.is_file() {
             continue;
         }
         if let Some(parent) = destination.parent() {
@@ -548,6 +593,79 @@ mod tests {
     }
 
     #[test]
+    fn github_pages_plans_use_package_name_without_a_manifest() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        let root = temp.path();
+        let plan = || WebBuildConfig::github_pages(root);
+        assert_eq!(
+            plan().build().dx_public_dir,
+            root.join("target/dx/web/release/web/public")
+        );
+        assert_eq!(
+            plan().package("docs-site").build().dx_public_dir,
+            root.join("target/dx/docs-site/release/web/public")
+        );
+    }
+
+    #[test]
+    fn github_pages_assembles_only_the_selected_package_output() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        let root = temp.path();
+        write(
+            &root.join("Cargo.toml"),
+            "[package]\nname = 'docs-site'\nversion = '0.1.0'\n",
+        );
+        write(&root.join("src/main.rs"), "fn main() {}");
+        let other = root.join("target/dx/web/release/web/public/index.html");
+        let selected = root.join("target/dx/docs-site/release/web/public/index.html");
+        write(&other, "Other");
+        write(&selected, "Stale");
+
+        let config = WebBuildConfig::github_pages(root)
+            .package("docs-site")
+            .build();
+        build_with(config, |_| {
+            assert!(!selected.exists(), "stale selected output must be cleared");
+            write(&selected, "Docs");
+            Ok(())
+        })
+        .expect("assemble selected site");
+
+        assert_eq!(fs::read_to_string(other).expect("other site"), "Other");
+        assert_eq!(
+            fs::read_to_string(root.join("web/dist/index.html")).expect("assembled site"),
+            "Docs"
+        );
+    }
+
+    #[test]
+    fn github_pages_follows_renamed_and_default_binaries() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        let root = temp.path();
+        let manifest = "[package]\nname = 'docs-site'\nversion = '0.1.0'\n";
+        write(&root.join("Cargo.toml"), manifest);
+        write(&root.join("src/bin/portal.rs"), "fn main() {}");
+        let output = || {
+            WebBuildConfig::github_pages(root)
+                .package("docs-site")
+                .build()
+                .dx_public_dir
+        };
+        assert_eq!(output(), root.join("target/dx/portal/release/web/public"));
+
+        write(&root.join("src/main.rs"), "fn main() {}");
+        assert_eq!(
+            output(),
+            root.join("target/dx/docs-site/release/web/public")
+        );
+        write(
+            &root.join("Cargo.toml"),
+            &format!("{manifest}default-run = 'portal'\n"),
+        );
+        assert_eq!(output(), root.join("target/dx/portal/release/web/public"));
+    }
+
+    #[test]
     fn github_pages_config_tracks_the_route_manifest() {
         let manifest = SiteRouteManifest::project(
             stayhydated_site::routing::SiteUrl::new("https://example.test/project"),
@@ -669,7 +787,7 @@ mod tests {
 
         let manifest = SiteRouteManifest::project(
             stayhydated_site::routing::SiteUrl::new("https://example.test/project"),
-            ["/", "/demos/"],
+            ["/", "/demos/", "/guide/"],
         );
         let expected_sitemap = manifest.sitemap_xml();
         let config = WebBuildConfig::github_pages(temp.path())
@@ -684,6 +802,7 @@ mod tests {
                 &config.dx_public_dir.join("index.html"),
                 "<main>Home</main>",
             );
+            write(&config.dx_public_dir.join("guide/index.html"), "Guide");
             write(&config.dx_public_dir.join("assets/app.js"), "app");
             Ok(())
         })
@@ -693,7 +812,14 @@ mod tests {
         assert!(dist.join("index.html").is_file());
         assert!(dist.join(".nojekyll").is_file());
         assert!(dist.join("404.html").is_file());
-        assert!(dist.join("demos/index.html").is_file());
+        assert_eq!(
+            fs::read_to_string(dist.join("guide/index.html")).expect("rendered guide"),
+            "Guide"
+        );
+        assert_eq!(
+            fs::read_to_string(dist.join("demos/index.html")).expect("missing route fallback"),
+            "<main>Home</main>"
+        );
         assert!(dist.join("assets/site.css").is_file());
         assert!(dist.join("book/index.html").is_file());
         assert!(dist.join("llms/intro.md").is_file());

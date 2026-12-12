@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TypeAlias, cast
-from urllib.parse import ParseResult, urlparse
+from urllib.parse import ParseResult, unquote, urlparse
 
 import tomllib
 
@@ -194,6 +194,15 @@ def project_slug(root: Path, cargo: Table) -> str:
     workspace = require_table(cargo, "workspace", "Cargo.toml")
     workspace_package = optional_table(workspace, "package", "Cargo.toml.workspace")
     root_package = optional_table(cargo, "package", "Cargo.toml")
+    root_repository = root_package.get("repository") if root_package else None
+    if isinstance(root_repository, dict) and root_repository.get("workspace") is True:
+        if workspace_package is None or "repository" not in workspace_package:
+            raise AuditError(
+                "Cargo.toml.workspace.package.repository is required for inheritance"
+            )
+        # The inherited repository is validated once, at its workspace definition.
+        root_package = None
+
     repository_sources = (
         (workspace_package, "Cargo.toml.workspace.package"),
         (root_package, "Cargo.toml.package"),
@@ -267,8 +276,14 @@ def dependency_features(dependency: object, context: str) -> tuple[str, ...]:
     return tuple(cast(list[str], value))
 
 
-def check_web_source_contract(root: Path) -> None:
+def web_manifest(root: Path) -> tuple[Table, str]:
     web_cargo = read_toml(root / "web" / "Cargo.toml")
+    package = require_table(web_cargo, "package", "web/Cargo.toml")
+    return web_cargo, require_string(package, "name", "web/Cargo.toml.package")
+
+
+def check_web_source_contract(root: Path) -> None:
+    web_cargo, package_name = web_manifest(root)
     if "features" in web_cargo:
         raise AuditError("web/Cargo.toml must not define a feature matrix")
 
@@ -310,7 +325,15 @@ def check_web_source_contract(root: Path) -> None:
         raise AuditError("web/src/main.rs must call stayhydated_site::launch")
     if "route_manifest" not in library_source:
         raise AuditError("web/src/lib.rs must export a route manifest")
-    if "route_manifest(web::route_manifest())" not in build_source:
+    library = optional_table(web_cargo, "lib", "web/Cargo.toml")
+    crate_name = package_name.replace("-", "_")
+    if library is not None and "name" in library:
+        crate_name = require_string(library, "name", "web/Cargo.toml.lib")
+    # The xtask can also import the library under the standard dependency alias.
+    if not any(
+        f"route_manifest({name}::route_manifest())" in build_source
+        for name in (crate_name, "web")
+    ):
         raise AuditError("xtask build_web must pass the web route manifest")
     for removed in ("route_fallback_paths(", "sitemap_xml("):
         if removed in build_source:
@@ -358,9 +381,11 @@ def check_justfile(root: Path) -> None:
         raise AuditError("justfile web-build must run `cargo xtask build web`")
 
     web_dependencies, web_body = just_recipe(justfile, "web")
-    if web_dependencies != ("web-build",) or web_body != ("dx serve --package web",):
+    _, package_name = web_manifest(root)
+    serve = f"dx serve --package {package_name}"
+    if web_dependencies != ("web-build",) or web_body != (serve,):
         raise AuditError(
-            "justfile web must depend on web-build and run `dx serve --package web`"
+            f"justfile web must depend on web-build and run `{serve}`"
         )
 
     preview_dependencies, preview_body = just_recipe(justfile, "web-preview")
@@ -386,6 +411,26 @@ def parse_site_url(value: str, slug: str) -> ParseResult:
     if site_url.path != expected_path:
         raise AuditError(f"--site-url path must be {expected_path}")
     return site_url
+
+
+def sitemap_output_path(dist: Path, relative: str, url: str) -> Path:
+    # Decode each filename once, keeping the URL's original segment boundaries.
+    output = dist
+    for segment in relative.split("/"):
+        if re.search(r"%(?![0-9a-fA-F]{2})", segment):
+            raise AuditError(f"invalid percent encoding in sitemap URL: {url}")
+        try:
+            name = unquote(segment, errors="strict")
+        except UnicodeDecodeError as error:
+            raise AuditError(f"invalid UTF-8 in sitemap URL: {url}") from error
+        if (
+            name in (".", "..")
+            or any(char in name for char in ("/", "\\", "\0"))
+            or Path(name).anchor
+        ):
+            raise AuditError(f"invalid path segment in sitemap URL: {url}")
+        output /= name
+    return output
 
 
 def check_dist(
@@ -416,17 +461,22 @@ def check_dist(
         raise AuditError(f"failed to read web/dist/sitemap.xml: {error}") from error
 
     namespace = {"sitemap": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    locations = sitemap_root.findall("sitemap:url/sitemap:loc", namespace)
-    if not locations:
+    entries = sitemap_root.findall("sitemap:url", namespace)
+    if not entries:
         raise AuditError("web/dist/sitemap.xml contains no URL locations")
 
     site_origin = (site_url.scheme.lower(), site_url.netloc.lower())
     site_prefix = site_url.path
-    for location in locations:
-        if not location.text:
+    for index, entry in enumerate(entries, start=1):
+        locations = entry.findall("sitemap:loc", namespace)
+        if len(locations) != 1:
+            raise AuditError(
+                f"web/dist/sitemap.xml URL entry {index} must have exactly one location"
+            )
+        location_text = (locations[0].text or "").strip()
+        if not location_text:
             raise AuditError("web/dist/sitemap.xml contains an empty URL location")
 
-        location_text = location.text.strip()
         location_url = urlparse(location_text)
         location_origin = (
             location_url.scheme.lower(),
@@ -443,12 +493,14 @@ def check_dist(
             raise AuditError(f"sitemap URL is outside {site_prefix}: {location_text}")
 
         relative = path.removeprefix(site_prefix)
-        output = dist / relative
-        expected = output / "index.html" if path.endswith("/") else output
+        output = sitemap_output_path(dist, relative, location_text)
+        expected = (
+            output / "index.html" if path.endswith("/") or output.is_dir() else output
+        )
         if not expected.is_file():
             raise AuditError(
                 f"sitemap URL {location_text} has no output at "
-                f"{expected.relative_to(root)}"
+                f"{expected.relative_to(root).as_posix()}"
             )
 
 

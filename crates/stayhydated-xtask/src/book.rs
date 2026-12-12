@@ -7,10 +7,11 @@ pub fn build(book_dir: &Path, output_dir: &Path) -> anyhow::Result<()> {
     println!("Building mdBook to {}", output_dir.display());
 
     let mut book = MDBook::load(book_dir)?;
-    book.config.build.build_dir = output_dir.to_path_buf();
+    // mdBook resolves relative build directories against the book root.
+    book.config.build.build_dir = std::path::absolute(output_dir)?;
     book.build()?;
 
-    let gitignore_path = output_dir.join(".gitignore");
+    let gitignore_path = book.config.build.build_dir.join(".gitignore");
     fs::write(&gitignore_path, "*")?;
 
     println!("mdBook built successfully");
@@ -53,8 +54,39 @@ mod tests {
         write_book(&temp.path().join("book"));
 
         build_workspace_book(temp.path()).expect("workspace book should build");
+        assert_workspace_output(temp.path());
+    }
 
-        let output = temp.path().join("web/public/book");
+    #[test]
+    fn builds_book_from_current_directory() {
+        const CHILD: &str = "STAYHYDATED_TEST_RELATIVE_BOOK";
+        if std::env::var_os(CHILD).is_some() {
+            build_workspace_book(Path::new(".")).expect("workspace book should build");
+            return;
+        }
+
+        // Isolate the working directory from other tests running in parallel.
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        write_book(&temp.path().join("book"));
+        let child = std::process::Command::new(std::env::current_exe().expect("test binary"))
+            .args(["--exact", "book::tests::builds_book_from_current_directory"])
+            .current_dir(temp.path())
+            .env(CHILD, "1")
+            .env("MDBOOK_BUILD__CREATE_MISSING", "false")
+            .output()
+            .expect("run relative book build");
+        assert!(
+            child.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&child.stdout),
+            String::from_utf8_lossy(&child.stderr)
+        );
+        assert_workspace_output(temp.path());
+    }
+
+    fn assert_workspace_output(root: &Path) {
+        assert!(!root.join("book/web").exists());
+        let output = root.join("web/public/book");
         assert!(output.join("index.html").is_file());
         assert_eq!(
             fs::read_to_string(output.join(".gitignore"))

@@ -350,6 +350,14 @@ pub fn run() -> anyhow::Result<()> {
 }
 ```
 
+Use the package name from `web/Cargo.toml` for both `.package(...)` and
+`dx serve --package` even when the binary has a different name. For example,
+the package `acme-web` normally exposes `acme_web::route_manifest()`. Use the
+library name from `[lib]` or the dependency alias if configured.
+The builder consults Cargo metadata for the binary target.
+The standard source and distribution directories remain `web/public` and
+`web/dist`.
+
 Use explicit inputs only when the consumer needs them:
 
 ```rust

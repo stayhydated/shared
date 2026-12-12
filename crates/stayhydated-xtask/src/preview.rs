@@ -24,7 +24,9 @@ pub struct StaticSitePreviewConfig {
 }
 
 pub fn serve(config: &StaticSitePreviewConfig) -> anyhow::Result<()> {
-    let dist_dir = resolve(&config.workspace_root, &config.dist_dir);
+    let workspace_root = std::path::absolute(&config.workspace_root)
+        .context("failed to resolve preview workspace root")?;
+    let dist_dir = resolve(&workspace_root, &config.dist_dir);
     if !dist_dir.is_dir() {
         bail!(
             "missing static site output at {}; {}",
@@ -33,13 +35,11 @@ pub fn serve(config: &StaticSitePreviewConfig) -> anyhow::Result<()> {
         );
     }
 
-    let script = config
-        .workspace_root
-        .join("target/stayhydated/static-site-preview.js");
+    let script = workspace_root.join("target/stayhydated/static-site-preview.js");
     write_script(&script)?;
 
     let status = Command::new(&config.program)
-        .current_dir(&config.workspace_root)
+        .current_dir(&workspace_root)
         .arg("run")
         .arg(&script)
         .env("STAYHYDATED_PREVIEW_DIST", &dist_dir)
@@ -92,6 +92,37 @@ mod tests {
         assert_eq!(normalize_base_path("project"), "/project");
         assert_eq!(normalize_base_path("/project/"), "/project");
         assert_eq!(normalize_base_path("/"), "");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preview_child_can_read_script_and_dist_from_relative_workspace() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let temp = tempfile::tempdir_in(".").expect("temporary workspace");
+        let root = temp.path();
+        fs::create_dir(root.join("dist")).expect("create dist");
+        fs::write(root.join("dist/index.html"), "Home").expect("write index");
+        let program = std::path::absolute(root.join("check-preview")).expect("absolute program");
+        fs::write(
+            &program,
+            r#"#!/bin/sh
+set -eu
+test "$1" = run
+test -s "$2"
+test -s "$STAYHYDATED_PREVIEW_DIST/index.html"
+"#,
+        )
+        .expect("write preview check");
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("executable");
+
+        let config = StaticSitePreviewConfig::builder()
+            .workspace_root(root.file_name().expect("relative workspace root"))
+            .dist_dir("dist")
+            .base_path("/")
+            .program(program)
+            .build();
+        serve(&config).expect("child should see the generated script and output");
     }
 
     #[test]

@@ -16,6 +16,8 @@ cargo_metadata = { workspace = true }
 mdbook-driver = { workspace = true }
 path-slash = { workspace = true }
 pathdiff = { workspace = true }
+percent-encoding = { workspace = true }
+pulldown-cmark = { workspace = true }
 stayhydated-site = { workspace = true }
 strum = { features = [ "derive" ], workspace = true }
 walkdir = { workspace = true }
