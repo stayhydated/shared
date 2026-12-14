@@ -34,7 +34,7 @@ derive_more = "2.1.1"
 dioxus = { default-features = false, version = "0.7.10" }
 dioxus-free-icons = { default-features = false, version = "0.10.0" }
 dioxus-primitives = { branch = "v0.7", default-features = false, git = "https://github.com/DioxusLabs/components", version = "0.0.1" }
-gpui-kit = "0.13.0"
+gpui-kit = "1.0.0"
 mdbook-driver = "0.5.4"
 naga = "31.0.1"
 path-slash = "0.2.1"
