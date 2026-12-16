@@ -61,6 +61,11 @@ your pinned revision. The adoption reference documents its arguments and the
 standard layout it checks. It cannot infer a destination omitted from your
 manifest or prove browser behavior.
 
+For pull requests, run the [Pages check][check] after checkout with read-only
+repository permissions. It runs the standard locked book, LLM and web builds
+and checks the output and lockfiles. Enable `bevy-demo` to build a Bevy demo
+first. Keep a custom job for sites with different prerequisites.
+
 Use the reusable Pages workflow only after defining the consumer build command
 and artifact path. Its default artifact is `web/dist`; optional demo tool
 installation belongs to the consumer's declared requirements. Building this
@@ -79,3 +84,4 @@ guide locally does not deploy a site.
 [dummy-build]: https://github.com/stayhydated/shared/blob/master/dummy/xtask-dummy/src/commands/build_web.rs
 [adoption]: https://github.com/stayhydated/shared/blob/master/skills/use-stayhydated-github-pages/references/adoption-patterns.md
 [audit]: https://github.com/stayhydated/shared/blob/master/skills/use-stayhydated-github-pages/scripts/audit_consumer.py
+[check]: https://github.com/stayhydated/shared/blob/master/PAGES.md#check-a-site-before-deployment

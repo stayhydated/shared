@@ -8,6 +8,7 @@ from audit_consumer import (
     check_dist,
     check_justfile,
     check_web_source_contract,
+    check_workflows,
     project_slug,
     workspace_shared_revision,
 )
@@ -205,3 +206,23 @@ class SitemapOutputTests(unittest.TestCase):
         for body in ("", f"<loc>{self.site}</loc><loc>{self.site}</loc>"):
             with self.subTest(body=body), self.assertRaisesRegex(AuditError, "one location"):
                 self.audit(f"<url>{body}</url>")
+
+
+class PagesWorkflowTests(unittest.TestCase):
+    def test_deployment_callers(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            pages = root / ".github/workflows/gh-pages.yml"
+            pages.parent.mkdir(parents=True)
+            prefix = "stayhydated/shared/.github/workflows/"
+            for workflow in ("deploy-pages", "deploy-pages-compat"):
+                with self.subTest(workflow=workflow):
+                    call = f"uses: {prefix}{workflow}.yml@{'a' * 40}"
+                    pages.write_text(f"jobs:\n  deploy:\n    {call}\n")
+                    check_workflows(root)
+                    pages.write_text(f"# {call}\n")
+                    with self.assertRaises(AuditError):
+                        check_workflows(root)
+            pages.write_text(f"uses: {prefix}check-pages.yml@main\n")
+            with self.assertRaises(AuditError):
+                check_workflows(root)

@@ -42,3 +42,7 @@ test-audit:
 
 cov:
     cargo llvm-cov --workspace --exclude xtask-dummy --exclude web-dummy --exclude sum-numbers-ai-dummy --exclude sum-numbers-ai-bevy-demo --exclude sum-numbers-ai-gpui-demo --all-features --all-targets
+
+# Package the committed Pages skill and guide (Python 3.11+, mdBook 0.5.4)
+pages-package:
+    python3 -B scripts/package_pages.py

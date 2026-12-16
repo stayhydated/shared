@@ -9,6 +9,8 @@ static sites, builds Trunk browser demos, and serves assembled artifacts.
 Call these helpers from a consumer's own xtask so project paths, packages,
 routes, and optional outputs remain consumer-owned. Follow the
 [GitHub Pages integration guidance][adoption] for standard site assembly.
+Use the [versioned Pages bundle and CI check](../../PAGES.md) for the
+consumer's shared revision.
 
 Requires Rust 1.100 or newer. This is an unpublished Git-sourced package; keep
 directly used shared packages on the same revision. Web assembly invokes the
