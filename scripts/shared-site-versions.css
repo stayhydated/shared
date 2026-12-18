@@ -5,12 +5,14 @@
   inset-inline-end: 1rem;
   inset-block-end: 1rem;
   max-inline-size: calc(100vw - 2rem);
-  padding: .45rem .55rem;
+  padding: 0.45rem 0.55rem;
   border: 1px solid currentColor;
-  border-radius: .5rem;
+  border-radius: 0.5rem;
   background: Canvas;
   color: CanvasText;
-  font: .9rem/1.4 system-ui, sans-serif;
+  font:
+    0.9rem/1.4 system-ui,
+    sans-serif;
 }
 
 :is(.light, .rust, [data-theme="light"]) #shared-site-versions {
@@ -24,7 +26,7 @@
 #shared-site-versions label:not([hidden]) {
   display: flex;
   align-items: center;
-  gap: .45rem;
+  gap: 0.45rem;
 }
 
 #shared-site-versions select {
@@ -36,7 +38,8 @@
   cursor: pointer;
 }
 
-body:has(#shared-site-versions[data-versioned-skills]) :is(.portal-skills-copy, .skills-copy-button) {
+body:has(#shared-site-versions[data-versioned-skills])
+  :is(.portal-skills-copy, .skills-copy-button) {
   display: none !important;
 }
 
