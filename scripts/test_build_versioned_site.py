@@ -59,6 +59,42 @@ class VersionedSiteTest(unittest.TestCase):
         self.assertIn('<base href="./">', staged)
         self.assertIn('src="../../shared-site-versions.js"', staged)
 
+    def write_llms(self, site, version):
+        mirror = site / "llms"
+        mirror.mkdir()
+        index = f"- [Page](https://example.test/consumer/{version}/llms/chapter.md)\n"
+        (site / "llms.txt").write_text(index, encoding="utf-8")
+        (site / "llms-full.txt").write_text(f"# Full {version}\n", encoding="utf-8")
+        (mirror / "chapter.md").write_text(f"# Chapter {version}\n", encoding="utf-8")
+
+    def test_root_llms_files_come_from_the_latest_stable_site(self):
+        inputs = {slug: self.site(slug) for slug in ("master", "v1.9.0", "v1.10.0")}
+        for slug, site in inputs.items():
+            self.write_llms(site, slug)
+        stage(inputs["master"], [("1.9.0", inputs["v1.9.0"]), ("1.10.0", inputs["v1.10.0"])], self.output)
+        for path in ("llms.txt", "llms-full.txt", "llms/chapter.md"):
+            with self.subTest(path=path):
+                self.assertEqual((self.output / path).read_bytes(), (inputs["v1.10.0"] / path).read_bytes())
+                for slug, site in inputs.items():
+                    self.assertEqual((self.output / slug / path).read_bytes(), (site / path).read_bytes())
+        self.assertIn("/v1.10.0/llms/chapter.md", (self.output / "llms.txt").read_text(encoding="utf-8"))
+
+    def test_root_llms_never_falls_back_to_unreleased_or_older_docs(self):
+        master = self.site("master")
+        self.write_llms(master, "master")
+        older = self.site("v1.9.0")
+        self.write_llms(older, "v1.9.0")
+        for releases, output in (
+            ([], self.output),
+            ([("1.9.0", older), ("1.10.0", self.site("v1.10.0"))], self.root / "missing-llms"),
+        ):
+            with self.subTest(output=output):
+                stage(master, releases, output)
+                self.assertFalse((output / "llms.txt").exists())
+                self.assertFalse((output / "llms-full.txt").exists())
+                self.assertFalse((output / "llms").exists())
+                self.assertTrue((output / "master/llms.txt").is_file())
+
     def test_release_skill_pin_and_no_master_install(self):
         stage(
             self.site("master"),

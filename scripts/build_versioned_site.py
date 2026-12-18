@@ -153,6 +153,16 @@ def stage(master, releases, output, *, skill_repo=None, master_revision=None, re
     shutil.copyfile(assets / ASSETS[1], output / ASSETS[1])
     (output / ".nojekyll").touch()
     default = next(iter(sites))
+    if order:
+        # Root LLM URLs serve plain files from the same stable snapshot as the
+        # landing page. Keep the Markdown mirror for indexes with root URLs.
+        for name in ("llms.txt", "llms-full.txt"):
+            source = output / default / name
+            if source.is_file():
+                shutil.copyfile(source, output / name)
+        mirror = output / default / "llms"
+        if mirror.is_dir():
+            shutil.copytree(mirror, output / "llms")
     for page in pages[default]:
         parts = Path(page).parts
         if len(parts) > 1 and (parts[0] in sites or parts[0] in ASSETS):
