@@ -18,6 +18,7 @@ site.mkdir()
 app = tomllib.loads(Path("web/Dioxus.toml").read_text())["web"]["app"]
 base = os.environ["STAYHYDATED_SITE_BASE_PATH"]
 assert app["base_path"] == base
+assert os.environ["MDBOOK_OUTPUT__HTML__SITE_URL"] == f"/{base}/book/"
 assert "GH_TOKEN" not in os.environ
 assert "CARGO_TARGET_DIR" not in os.environ
 label = Path("web/src/label.rs").read_text()
@@ -45,9 +46,12 @@ class BuildProjectTests(unittest.TestCase):
         self.git("config", "user.name", "Tests")
         web = self.repo / "web"
         (web / "src").mkdir(parents=True)
+        (self.repo / "book").mkdir()
+        (self.repo / "book/book.toml").write_text('[output.html]\nsite-url = "/project/book/"\n')
         (web / "Dioxus.toml").write_text('[web.app]\nbase_path = "project"\n')
         (web / "src" / "label.rs").write_text("published\n")
         (self.repo / "build.py").write_text(BUILD)
+        (self.repo / "Cargo.toml").write_text('[package]\nname = "project"\nversion = "1.2.0"\n')
         self.git("add", ".")
         self.git("commit", "-qm", "published")
         self.release = self.git("rev-parse", "HEAD").strip()
@@ -138,6 +142,20 @@ class BuildProjectTests(unittest.TestCase):
     def test_rejects_patch_on_non_site_files(self):
         result = self.run_builder("project-v", *self.write_overlay("build.py", "", "pass"), succeed=False)
         self.assertIn("overlay may only edit site files", result.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_overlay_edits_to_release_package_metadata(self):
+        args = self.write_overlay("Cargo.toml", 'version = "1.2.0"', 'version = "2.0.0"')
+        patch = self.repo / ".github/pages-overlays/release.patch"
+        patch.write_text(
+            patch.read_text().replace(
+                '@@ -1 +1 @@\n-version', '@@ -1,3 +1,3 @@\n [package]\n name = "project"\n-version',
+            )
+        )
+        self.git("add", str(patch))
+        self.git("commit", "-qm", "package metadata edit")
+        result = self.run_builder("project-v", *args, succeed=False)
+        self.assertIn("root Cargo overlay must only update Shared or localization dependency entries", result.stderr)
         self.assertFalse(self.output.exists())
 
     def test_rejects_patch_on_different_tag_commit(self):
