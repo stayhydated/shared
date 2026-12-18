@@ -186,6 +186,27 @@ to the same repository and that its checked SHA still equals the default
 branch head. Do not download upstream artifacts or deploy a pull-request
 checkout.
 
+#### Preview a build-only project
+
+From an AutoVM checkout, build the site's existing `site/` artifact under
+`master/`. This command uses temporary worktrees and does not enable or upload
+anything to GitHub Pages:
+
+```sh
+python3 -B /path/to/shared/scripts/build_versioned_project.py \
+  --repository stayhydated/autovm \
+  --site-url https://stayhydated.github.io/autovm \
+  --release-prefix none --artifact-path site \
+  --output preview/autovm --build-command 'cargo xtask build site'
+
+python3 -m http.server --bind 127.0.0.1 --directory preview 8765
+```
+
+Open <http://127.0.0.1:8765/autovm/> on the same machine. Use a fresh
+output path for each run. For another build-only consumer, replace the
+repository, site URL, artifact path, and build command with that project's
+existing inputs.
+
 #### Backport a site-only correction to an existing release
 
 A release overlay is optional and never moves a release tag. Use
