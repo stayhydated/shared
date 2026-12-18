@@ -1,0 +1,49 @@
+#shared-site-versions {
+  color-scheme: light dark;
+  position: fixed;
+  z-index: 1000;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+  max-inline-size: calc(100vw - 2rem);
+  padding: .45rem .55rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  background: Canvas;
+  color: CanvasText;
+  font: .9rem/1.4 system-ui, sans-serif;
+}
+
+:is(.light, .rust, [data-theme="light"]) #shared-site-versions {
+  color-scheme: light;
+}
+
+:is(.dark, .coal, .navy, .ayu, [data-theme="dark"]) #shared-site-versions {
+  color-scheme: dark;
+}
+
+#shared-site-versions label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+#shared-site-versions select {
+  max-inline-size: 100%;
+  font: inherit;
+}
+
+#shared-site-versions summary {
+  cursor: pointer;
+}
+
+body:has(#shared-site-versions[data-versioned-skills]) :is(.portal-skills-copy, .skills-copy-button) {
+  display: none !important;
+}
+
+#shared-site-versions .shared-site-skill code {
+  overflow-wrap: anywhere;
+}
+
+#shared-site-versions .shared-site-skill {
+  max-inline-size: 28rem;
+}
