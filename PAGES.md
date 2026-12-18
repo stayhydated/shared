@@ -150,3 +150,60 @@ a site that doesn't advertise skill installation.
 
 Preview output is local until you explicitly pass it to the consumer's own
 deployment. This command does not enable Pages, deploy, or create releases.
+
+### Build versioned sites from published releases in GitHub Actions
+
+For a consumer whose site already deploys with a reusable Shared Pages workflow,
+pass these inputs alongside its existing build commands and tool versions:
+
+- `versioned-site-url`: the canonical HTTPS project URL without a trailing slash.
+- `versioned-release-prefix`: its primary crate tag prefix (for example,
+  `koruma-v`). The builder considers published stable GitHub releases for
+  that prefix, not sibling-crate releases. Use `none` if no published release
+  has the required site sources. This stages only `master/`, with no Skills
+  install button or release aliases for LLM docs.
+- `versioned-helper-revision`: the same full Shared commit SHA as the
+  workflow reference. The reusable workflow checks out the helper at that SHA.
+- `versioned-skills`: set to `true` when the project publishes skills.
+- `publish-pages`: leave on for an existing Pages site; set to `false` for
+  a build-only consumer. It never enables Pages.
+
+Reuse the existing per-project build commands and artifact path. The helper
+builds the latest compatible stable release and the exact current commit in
+independent disposable worktrees. Builds receive `STAYHYDATED_SITE_BASE_PATH`
+and `STAYHYDATED_SITE_URL`. The helper also sets `web/Dioxus.toml`'s base path in
+each disposable checkout for older releases and adjusts first-party links in
+the generated LLM index and sitemap to each snapshot's URL. The local command
+`scripts/build_versioned_project.py --help` lists standalone equivalents,
+including how to increase the count of compatible releases to stage.
+
+For release freshness, run the consumer deploy only after its successful
+default-branch push CI has finished publishing, or dispatch it manually after
+publishing. A `workflow_run` caller should verify the upstream event was a push
+to the same repository and that its checked SHA still equals the default
+branch head. Do not download upstream artifacts or deploy a pull-request
+checkout.
+
+#### Backport a site-only correction to an existing release
+
+A release overlay is optional and never moves a release tag. Use
+`versioned-release-overlay: .github/pages-release-overlay.json` with an
+explicit entry of this form:
+
+```json
+{
+  "v0.15.0": {
+    "commit": "36621abc8121831aa50b2a902faf6583c84cd483",
+    "patch": ".github/pages-overlays/v0.15.0.patch"
+  }
+}
+```
+
+Keep the patch reviewable in the consumer repository. The helper rejects a
+mismatched release commit or a patch outside the allowed web UI, Fluent
+resources, and site dependency files. Root `Cargo.toml` updates may only
+change Shared and localization dependency entries. For example, use this
+to backport a language-picker correction without patching a released library
+crate. Since tags and published skills remain unchanged, the Skills button
+still copies the original release commit. If the caller updates a patch,
+re-run the locked site build for both snapshots.
