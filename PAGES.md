@@ -136,6 +136,12 @@ whose tags you verified; the assembler cannot infer what source built a
 directory. Start with a fresh output path. The latest staged stable release
 is the default, and the picker keeps your route and anchor when available.
 
+The site root also serves that latest stable snapshot's `llms.txt`,
+`llms-full.txt`, and `llms/` Markdown mirror when present. It never fills
+in missing files from an older version or from `master`. Generate absolute
+links in each snapshot's LLM index with that snapshot's versioned base URL
+so older indexes continue to link to their own Markdown.
+
 For a released version, the skill command uses `npx skills add OWNER/REPO@SHA`.
 It pins the project skills to the same immutable commit as that site's
 snapshot. Choose a newer release and copy its command to upgrade; the
