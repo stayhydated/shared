@@ -99,3 +99,27 @@ After CI passes, push a new `pages-vX.Y.Z` tag at that commit, matching
 checks the version and creates a GitHub release with the archive and checksum.
 Use a new workspace version for subsequent releases. Branch pushes do not
 publish bundles or crates.
+
+## Preview the version picker
+
+Build the static guide from the current commit and any downloaded Pages
+release bundles. Keep each ZIP beside its matching `.zip.sha256` file:
+
+```sh
+python3 -B scripts/preview_versioned_book.py --output target/pages-preview \
+  --release-bundle /path/to/shared-pages-v0.3.0.zip
+python3 -m http.server --bind 127.0.0.1 --directory target/pages-preview 8765
+```
+
+The version in the example is illustrative. Omit `--release-bundle` when no
+releases exist, or repeat it to add several releases. Open
+<http://127.0.0.1:8765/>. The index opens the latest stable release, or the
+unreleased book when no stable release is available. The unreleased book is
+labeled `master`; for a branch preview, it shows the checked-out commit.
+Release books are read from their checksum-verified bundles, not rebuilt from
+the current checkout. Use a fresh output directory on each build.
+
+The **Pages guide preview** workflow uploads the built site as an Actions
+artifact on PRs, pushes to `master`, and after a successful Pages bundle
+release. It can also run manually. It includes published stable releases,
+not previews or drafts, and does not enable or deploy a GitHub Pages site.

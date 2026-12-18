@@ -1,0 +1,53 @@
+name: Pages guide preview
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Pages bundle]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_run' && 'master' || github.ref }}
+      - uses: taiki-e/install-action@v2.91.0
+        with:
+          tool: mdbook@0.5.4
+          checksum: true
+          fallback: none
+      - name: Test and assemble the guide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 -B -m unittest discover -s scripts
+          mkdir -p target/pages-releases
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > target/pages-releases/tags
+          args=()
+          while IFS= read -r tag; do
+            if [[ "$tag" =~ ^pages-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              file="shared-$tag.zip"
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+                --pattern "$file" --pattern "$file.sha256" --dir target/pages-releases
+              args+=(--release-bundle "target/pages-releases/$file")
+            fi
+          done < target/pages-releases/tags
+          python3 -B scripts/preview_versioned_book.py --output target/pages-preview "${args[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shared-versioned-guide
+          path: target/pages-preview/
+          if-no-files-found: error
