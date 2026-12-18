@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from build_versioned_project import stable_tags, validate_url
+from build_versioned_project import site_overlay_path, stable_tags, validate_url
 
 
 SCRIPT = Path(__file__).parent / "build_versioned_project.py"
@@ -90,6 +90,12 @@ class BuildProjectTests(unittest.TestCase):
             stable_tags(["p-v1.9.0", "p-v1.10.0", "p-v1.10.0", "other-v2.0.0", "p-v2.0.0-rc.1"], "p-v", 2),
             [("1.10.0", "p-v1.10.0"), ("1.9.0", "p-v1.9.0")],
         )
+
+    def test_overlay_allows_fluent_resources_but_not_unrelated_assets(self):
+        self.assertTrue(site_overlay_path("web/assets/locales/fr-FR/web.ftl"))
+        self.assertTrue(site_overlay_path("web/i18n/fr-FR/site.ftl"))
+        self.assertFalse(site_overlay_path("web/assets/static/unreviewed.ftl"))
+        self.assertFalse(site_overlay_path("web/assets/locales/fr-FR/override.js"))
 
     def test_rejects_noncanonical_site_urls(self):
         for value in ["http://example.test/owner", "https://user@example.test/project",

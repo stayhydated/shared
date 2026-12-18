@@ -106,7 +106,9 @@ def site_overlay_path(name):
     return (path.as_posix() == name and ".." not in path.parts and (
         name in {"Cargo.toml", "Cargo.lock", "web/Cargo.toml", "web/build.rs", "web/i18n.toml"}
         or (path.parts[:2] == ("web", "src") and path.suffix == ".rs")
-        or (path.parts[:2] == ("web", "i18n") and path.suffix == ".ftl")
+        or (path.suffix == ".ftl" and (
+            path.parts[:2] == ("web", "i18n") or path.parts[:3] == ("web", "assets", "locales")
+        ))
     ))
 
 
