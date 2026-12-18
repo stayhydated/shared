@@ -1,0 +1,54 @@
+name: Check a shared Pages site
+description: Build a checked-out Rust site and verify its publication output without deploying.
+inputs:
+  rust-toolchain:
+    description: Rust toolchain for the site and xtask.
+    default: "1.100.1"
+  dioxus-cli-version:
+    description: Dioxus CLI version requirement for cargo-binstall.
+    default: "=0.7.12"
+  bevy-demo:
+    description: Build the Bevy demo with Trunk before assembling the site.
+    default: "false"
+  trunk-version:
+    description: Trunk version requirement for Bevy builds.
+    default: "=0.22.2"
+
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@v1
+      with:
+        toolchain: ${{ inputs.rust-toolchain }}
+        targets: wasm32-unknown-unknown
+    - uses: cargo-bins/cargo-binstall@v1.29.0
+      with:
+        version: "1.29.0"
+    - name: Install publication tools
+      shell: bash
+      env:
+        DX_VERSION: ${{ inputs.dioxus-cli-version }}
+        TRUNK_VERSION: ${{ inputs.trunk-version }}
+        BEVY_DEMO: ${{ inputs.bevy-demo }}
+      run: |
+        cargo binstall dioxus-cli --version "$DX_VERSION" --locked --no-confirm
+        if [[ "$BEVY_DEMO" == true ]]; then
+          cargo binstall trunk --version "$TRUNK_VERSION" --locked --no-confirm
+        fi
+    - name: Verify publication build
+      shell: bash
+      env:
+        MDBOOK_BUILD__CREATE_MISSING: "false"
+        TRUNK_BUILD_LOCKED: "true"
+        TRUNK_SKIP_VERSION_CHECK: "true"
+        BEVY_DEMO: ${{ inputs.bevy-demo }}
+      run: |
+        cargo metadata --locked --format-version 1 > /dev/null
+        if [[ "$BEVY_DEMO" == true ]]; then
+          env -u RUSTC_WRAPPER cargo run --locked -p xtask -- build bevy-demo
+        fi
+        for output in book llms-txt web; do
+          cargo run --locked -p xtask -- build "$output"
+        done
+        test -s web/dist/index.html
+        git diff --exit-code HEAD -- Cargo.lock ':(glob)**/Cargo.lock'

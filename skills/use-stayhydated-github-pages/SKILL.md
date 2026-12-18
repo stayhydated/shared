@@ -11,9 +11,11 @@ adoption, updates, or fixes.
 
 ## Establish the source of truth
 
-- Use the [workspace user guide](https://github.com/stayhydated/shared/blob/master/book/src/introduction.md) for shared
-  package roles and the end-to-end consumer workflow. Keep its guidance aligned
-  when changing public adoption behavior.
+- Use the [workspace user guide](../../book/src/introduction.md) for shared
+  package roles and the end-to-end consumer workflow. Release bundles include
+  this guide locally. Check the bundled `shared.json` against the consumer's
+  Cargo revision before applying examples. If they differ, select the matching
+  bundle or inspect the consumer's pinned sources.
 - Read the consumer's repository guidance, manifests, `justfile`, web and xtask
   sources, and relevant workflows.
 - Read shared source at the consumer's full pinned SHA.
@@ -60,7 +62,8 @@ destinations, routes, project-specific CSS, demo inputs, and build sequencing.
 - Keep `web-build`, `web`, and `web-preview` distinct. Build prerequisites before
   final assembly, and regenerate output through its owning task.
 - Use the reusable Pages workflow for the standard
-  integration. Install Trunk or nightly only for demos that require them.
+  integration. Use the read-only Pages check for standard publication CI.
+  Install Trunk or nightly only for demos that require them.
 
 ## Validate the consumer
 

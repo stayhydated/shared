@@ -22,6 +22,15 @@ packages and assemble a site. From this checkout, run `just book-build` and
 open `target/shared-user-book/index.html` to read the rendered guide. Use the
 [consumer adoption skill][adoption] to audit a site's revision pins and outputs.
 
+## Pages releases
+
+For a consumer site, use the [versioned skill and user guide](PAGES.md)
+matching its shared revision. The archive includes an offline HTML book and
+an installable skill with the same chapters and a revision-aware audit.
+The [Pages build check](.github/actions/check-pages/action.yml) runs the
+standard publication build in CI without deploying. Links in this checkout
+describe development on `master`.
+
 ## Crates
 
 Start with `stayhydated-dioxus` for a configured site shell, `stayhydated-site`

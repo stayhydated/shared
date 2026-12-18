@@ -1,0 +1,181 @@
+#shared-site-versions {
+  --version-bg: Canvas;
+  --version-fg: CanvasText;
+  --version-focus: Highlight;
+  color-scheme: light dark;
+  position: fixed;
+  z-index: 1000;
+  inset-inline-end: 0.75rem;
+  inset-block-start: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-inline-size: calc(100vw - 1rem);
+  background: var(--version-bg);
+  color: var(--version-fg);
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  font:
+    600 0.8rem/1.3 system-ui,
+    sans-serif;
+}
+
+:is(.light, .rust, [data-theme="light"]) #shared-site-versions {
+  color-scheme: light;
+}
+
+:is(.dark, .coal, .navy, .ayu, [data-theme="dark"]) #shared-site-versions {
+  color-scheme: dark;
+}
+
+[data-shared-version-header] #shared-site-versions {
+  inset: var(--version-top, 0.5rem) auto auto var(--version-left, 0.75rem);
+}
+
+[data-shared-version-header="portal"] #shared-site-versions {
+  --version-bg: #ffd400;
+  --version-fg: #050500;
+  --version-focus: #00f6ff;
+  color-scheme: dark;
+  inline-size: var(--version-width, 7rem);
+  border: 0;
+  border-radius: 0;
+  font-weight: 900;
+}
+
+[data-shared-version-header="portal"] .portal-header .portal-version {
+  visibility: hidden;
+  min-inline-size: 7.8rem;
+}
+
+[data-shared-version-header="portal"]:has(.shared-site-skill) .portal-header .portal-version {
+  min-inline-size: 9rem;
+}
+
+[data-shared-version-header="book"] #shared-site-versions {
+  --version-bg: var(--bg, Canvas);
+  --version-fg: var(--fg, CanvasText);
+  border-color: var(--table-border-color, currentColor);
+}
+
+[data-shared-version-header="book"] #mdbook-menu-bar .menu-title {
+  padding-inline-end: 8rem;
+}
+
+#shared-site-versions[hidden],
+#shared-site-versions [hidden] {
+  display: none;
+}
+
+#shared-site-versions .shared-site-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#shared-site-version-control {
+  position: relative;
+  flex: 1;
+}
+
+#shared-site-version {
+  appearance: none;
+  inline-size: 100%;
+  padding: 0.25rem 1.05rem 0.25rem 0.42rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--version-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#shared-site-version option {
+  background: var(--version-bg);
+  color: var(--version-fg);
+}
+
+#shared-site-versions .shared-site-version-arrow {
+  position: absolute;
+  inset-inline-end: 0.3rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+#shared-site-versions :is(select, summary, button, a):focus-visible {
+  outline: 2px solid var(--version-focus);
+  outline-offset: 2px;
+}
+
+#shared-site-versions summary {
+  padding: 0.25rem 0.42rem;
+  cursor: pointer;
+}
+
+body:has(#shared-site-versions[data-versioned-skills])
+  :is(.portal-skills-copy, .skills-copy-button) {
+  display: none !important;
+}
+
+#shared-site-versions .shared-site-skill {
+  flex: none;
+}
+
+#shared-site-versions .shared-site-skill-unreleased {
+  display: none;
+}
+
+#shared-site-versions .shared-site-skill-panel,
+#shared-site-version-links ul {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  inline-size: min(26rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  background: var(--version-bg);
+  color: var(--version-fg);
+  box-shadow: 0 0.45rem 1.25rem rgb(0 0 0 / 28%);
+}
+
+#shared-site-version-links ul {
+  margin: 0;
+  list-style: none;
+}
+
+#shared-site-versions .shared-site-skill-panel code {
+  display: block;
+  margin-block-end: 0.45rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+#shared-site-versions [data-shared-skill-copy]:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.38rem;
+  border: 0;
+  border-inline-start: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  white-space: nowrap;
+  font: inherit;
+  cursor: pointer;
+}
+
+#shared-site-versions [data-shared-skill-copy]:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+[data-shared-version-header] #shared-site-versions .shared-site-skill-panel {
+  inset-inline: auto;
+  left: var(--version-panel-left, 0);
+}

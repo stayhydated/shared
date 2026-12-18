@@ -123,6 +123,7 @@ pub struct WebBuildConfigBuilder {
     workspace_root: PathBuf,
     command_current_dir: Option<PathBuf>,
     package: Option<PackageName>,
+    base_path: Option<String>,
     extra_copy_dirs: Vec<CopyPath>,
     extra_copy_files: Vec<CopyPath>,
     public_assets_dir: Option<PathBuf>,
@@ -135,6 +136,7 @@ impl WebBuildConfig {
             workspace_root: workspace_root.into(),
             command_current_dir: None,
             package: None,
+            base_path: None,
             extra_copy_dirs: Vec::new(),
             extra_copy_files: Vec::new(),
             public_assets_dir: Some(PathBuf::from("web/public/assets")),
@@ -151,6 +153,12 @@ impl WebBuildConfigBuilder {
 
     pub fn package(mut self, package: impl Into<String>) -> Self {
         self.package = Some(PackageName::new(package));
+        self
+    }
+
+    /// Overrides the Dioxus base path for a separately built version snapshot.
+    pub fn dioxus_base_path(mut self, path: impl Into<String>) -> Self {
+        self.base_path = Some(path.into());
         self
     }
 
@@ -196,7 +204,10 @@ impl WebBuildConfigBuilder {
     pub fn build(self) -> WebBuildConfig {
         let dist_dir = self.dist_dir();
         let dx_public_dir = self.dx_public_dir();
-        let dioxus_command = DioxusBuildCommand::web_static_site(self.package);
+        let mut dioxus_command = DioxusBuildCommand::web_static_site(self.package);
+        if let Some(path) = self.base_path {
+            dioxus_command = dioxus_command.with_base_path(path);
+        }
 
         let mut copy_dirs = Vec::new();
         if let Some(public_assets_dir) = self.public_assets_dir {
@@ -589,6 +600,20 @@ mod tests {
         assert_eq!(
             config.dioxus_command.argv(),
             DioxusBuildCommand::web_static_site(Some(PackageName::new("web"))).argv()
+        );
+    }
+
+    #[test]
+    fn github_pages_config_can_build_a_version_specific_base() {
+        let config = WebBuildConfig::github_pages("/workspace")
+            .package("web")
+            .dioxus_base_path("project/v1.2.3")
+            .build();
+        assert!(
+            config
+                .dioxus_command
+                .argv()
+                .ends_with(&["--base-path".to_owned(), "project/v1.2.3".to_owned()])
         );
     }
 

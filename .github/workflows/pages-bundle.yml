@@ -1,0 +1,54 @@
+name: Pages bundle
+
+on:
+  pull_request:
+  push:
+    tags: ["pages-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2.91.0
+        with:
+          tool: mdbook@0.5.4
+          checksum: true
+          fallback: none
+      - name: Test packaged consumer guidance
+        run: python3 -B -m unittest discover -s scripts
+      - name: Build tagged release
+        if: github.event_name == 'push'
+        run: python3 -B scripts/package_pages.py --tag "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: pages-bundle
+          path: target/pages/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pages-bundle
+      - name: Create a versioned Pages release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="shared-$GITHUB_REF_NAME.zip"
+          sha256sum --check "$file.sha256"
+          gh release create "$GITHUB_REF_NAME" "$file" "$file.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Shared $GITHUB_REF_NAME" \
+            --notes "Pin shared crates and Pages actions to \`$GITHUB_SHA\`. [Installation](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/PAGES.md)"

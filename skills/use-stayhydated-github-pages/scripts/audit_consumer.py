@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -32,6 +33,19 @@ FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 class AuditError(Exception):
     """A consumer configuration or artifact violates the shared site contract."""
+
+
+def bundled_revision() -> str | None:
+    manifest = Path(__file__).resolve().parents[1] / "shared.json"
+    if not manifest.exists():
+        return None
+    try:
+        revision = json.loads(manifest.read_text(encoding="utf-8"))["revision"]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise AuditError(f"invalid bundle manifest: {error}") from error
+    if not isinstance(revision, str) or not FULL_SHA.fullmatch(revision):
+        raise AuditError("invalid shared revision in bundle manifest")
+    return revision
 
 
 def parse_args() -> argparse.Namespace:
@@ -349,7 +363,11 @@ def check_workflows(root: Path) -> None:
     except OSError as error:
         raise AuditError(f"failed to read Pages workflow: {error}") from error
 
-    if "stayhydated/shared/.github/workflows/deploy-pages.yml@" not in pages:
+    if not re.search(
+        r"""(?m)^[ \t]*(?:-[ \t]+)?uses:[ \t]*["']?stayhydated/shared/"""
+        r"""\.github/workflows/deploy-pages(?:-compat)?\.yml@[^\s"']+""",
+        pages,
+    ):
         raise AuditError("gh-pages workflow must call the shared Pages workflow")
 
 
@@ -511,6 +529,9 @@ def main() -> int:
     try:
         cargo = read_toml(root / "Cargo.toml")
         revision = workspace_shared_revision(root, cargo)
+        bundled = bundled_revision()
+        if bundled is not None and revision != bundled:
+            raise AuditError(f"shared revision is {revision}, installed guide requires {bundled}")
         if args.expected_shared_revision is not None:
             if not FULL_SHA.fullmatch(args.expected_shared_revision):
                 raise AuditError(

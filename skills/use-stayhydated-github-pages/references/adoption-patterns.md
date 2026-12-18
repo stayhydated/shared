@@ -445,6 +445,26 @@ contracts that `dx serve` alone does not prove.
 
 ## Deployment workflow
 
+For pull requests, run the [Pages build check](https://github.com/stayhydated/shared/blob/master/.github/actions/check-pages/action.yml)
+after checkout in an Ubuntu job with `contents: read`. It installs the build
+tools, checks locked metadata, builds the book, LLM files and site, checks
+`web/dist/index.html`, and rejects tracked lockfile changes. Set `bevy-demo`
+only for projects with a `build bevy-demo` xtask. Keep custom build steps for
+other demos or layouts.
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+    with:
+      persist-credentials: false
+  - uses: stayhydated/shared/.github/actions/check-pages@<40-character-sha>
+    with:
+      bevy-demo: "true"
+```
+
+Pin the action and reusable workflow to a reviewed full SHA. Keep a separately
+reviewed workflow pin when a consumer requires the compatibility workflow.
+
 Use the shared reusable workflow. The consumer owns only its prerequisite build
 sequence and tool requirements:
 
@@ -467,7 +487,7 @@ concurrency:
 
 jobs:
   deploy:
-    uses: stayhydated/shared/.github/workflows/deploy-pages.yml@master
+    uses: stayhydated/shared/.github/workflows/deploy-pages.yml@<40-character-sha>
     with:
       build-command: |
         env -u RUSTC_WRAPPER cargo xtask build gpui-demo
@@ -481,8 +501,9 @@ jobs:
 Omit `install-trunk` and `install-nightly` when unused. The default artifact is
 `web/dist`; override `artifact-path` only for a genuinely different layout.
 Keep an explicit workflow only when it owns setup the reusable inputs cannot
-express. The bundled consumer audit expects the standard reusable workflow in
-`.github/workflows/gh-pages.yml`; review custom workflow behavior separately.
+express. The audit recognizes both `deploy-pages.yml` and
+`deploy-pages-compat.yml` in `.github/workflows/gh-pages.yml`. It checks for a
+caller. Review the chosen workflow revision and inputs separately.
 
 ## Validation checklist
 
@@ -494,7 +515,7 @@ cargo test -p web --lib --locked
 cargo check -p xtask --locked
 just web-build
 cargo xtask preview web --help
-python3 <shared-checkout>/skills/use-stayhydated-github-pages/scripts/audit_consumer.py \
+python3 "$HOME"/.agents/skills/use-stayhydated-github-pages/scripts/audit_consumer.py \
   . \
   --dist \
   --expected-shared-revision <40-character-sha> \
