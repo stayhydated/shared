@@ -49,6 +49,16 @@ class VersionedSiteTest(unittest.TestCase):
         self.assertNotIn("shared-site-version", (self.output / "master/book/print.html").read_text())
         self.assertEqual((self.output / "v1.10.0/demo.wasm").read_bytes(), b"demo")
 
+    def test_allows_a_relocatable_trunk_demo_base(self):
+        master = self.site("master")
+        demo = master / "bevy-demo/index.html"
+        demo.parent.mkdir()
+        demo.write_text('<html><head><base href="./"></head><body>Trunk demo</body></html>')
+        stage(master, [], self.output)
+        staged = (self.output / "master/bevy-demo/index.html").read_text()
+        self.assertIn('<base href="./">', staged)
+        self.assertIn('src="../../shared-site-versions.js"', staged)
+
     def test_release_skill_pin_and_no_master_install(self):
         stage(
             self.site("master"),

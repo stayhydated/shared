@@ -41,7 +41,8 @@ def route(page):
 
 
 def picker_prefix(slug, page, document):
-    if not document.base:
+    # Trunk's explicit current-directory base keeps independent demo assets relocatable.
+    if not document.base or document.base == "./":
         return "../" * (page.count("/") + 1)
     base = urlsplit(document.base)
     if base.scheme or base.netloc or not base.path.endswith(f"/{slug}/"):

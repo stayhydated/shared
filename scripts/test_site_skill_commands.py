@@ -30,3 +30,5 @@ class SiteSkillCommandsTest(unittest.TestCase):
         self.assertIn("&lt;skill&gt;&amp;", markup)
         self.assertIn('data-shared-skill-copy hidden', markup)
         self.assertIn('role="status"', markup)
+        self.assertLess(markup.index("</button>"), markup.index("<details"))
+        self.assertIn('aria-label="Copy skills command"', markup)

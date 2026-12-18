@@ -42,6 +42,11 @@
     picker.value = script.dataset.version;
   });
   const nav = control.parentElement;
+  // Demo frames use the version header on their containing page.
+  if (window.self !== window.top) {
+    nav.hidden = true;
+    return;
+  }
   const root = document.documentElement;
   let frame = 0;
   let target;
@@ -89,11 +94,11 @@
   addEventListener("scroll", queuePlacement, { passive: true, capture: true });
   document.fonts?.ready.then(queuePlacement);
   document.addEventListener("click", (event) => {
-    const panel = nav.querySelector("details.shared-site-skill[open]");
+    const panel = nav.querySelector("[data-shared-skill-fallback][open]");
     if (panel && !nav.contains(event.target)) panel.open = false;
   });
   nav.addEventListener("keydown", (event) => {
-    const panel = nav.querySelector("details.shared-site-skill[open]");
+    const panel = nav.querySelector("[data-shared-skill-fallback][open]");
     if (event.key === "Escape" && panel) {
       panel.open = false;
       panel.querySelector("summary").focus();
