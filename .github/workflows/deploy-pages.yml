@@ -12,6 +12,34 @@ on:
         default: web/dist
         required: false
         type: string
+      publish-pages:
+        description: Publish the built site to the repository’s configured GitHub Pages site.
+        type: boolean
+        default: true
+      versioned-site-url:
+        description: Canonical HTTPS site URL for versioned snapshots. Empty preserves the ordinary build.
+        type: string
+        required: false
+      versioned-release-prefix:
+        description: Published stable release tag prefix, or none for master-only.
+        type: string
+        required: false
+      versioned-max-releases:
+        description: Maximum number of published stable releases to build.
+        type: number
+        default: 1
+      versioned-helper-revision:
+        description: Full Shared source SHA for the versioned builder.
+        type: string
+        required: false
+      versioned-skills:
+        description: Provide the release-pinned Skills button.
+        type: boolean
+        default: false
+      versioned-release-overlay:
+        description: Optional project-relative path to the reviewed release UI overlay manifest.
+        type: string
+        required: false
       dioxus-cli-version:
         description: dioxus-cli version installed for the build.
         default: 0.7.12
@@ -49,6 +77,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.versioned-site-url != '' && github.sha || '' }}
 
       - uses: mozilla-actions/sccache-action@v0.0.11
         with:
@@ -85,19 +115,63 @@ jobs:
           SCCACHE_GHA_ENABLED: "true"
           RUSTC_WRAPPER: "sccache"
 
+      - name: Check versioned build inputs
+        if: inputs.versioned-site-url != ''
+        shell: bash
+        env:
+          HELPER_REVISION: ${{ inputs.versioned-helper-revision }}
+          RELEASE_PREFIX: ${{ inputs.versioned-release-prefix }}
+        run: |
+          [[ "$HELPER_REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'An exact Shared helper SHA is required'; exit 1; }
+          [[ -n "$RELEASE_PREFIX" ]] || { echo 'Set a primary release tag prefix, or none'; exit 1; }
+
+      - name: Get the pinned Shared build helper
+        if: inputs.versioned-site-url != ''
+        uses: actions/checkout@v7
+        with:
+          repository: stayhydated/shared
+          ref: ${{ inputs.versioned-helper-revision }}
+          path: .shared-pages-helper
+          persist-credentials: false
+
+      - name: Build versioned web site
+        if: inputs.versioned-site-url != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ inputs.versioned-site-url }}
+          RELEASE_PREFIX: ${{ inputs.versioned-release-prefix }}
+          RELEASE_OVERLAY: ${{ inputs.versioned-release-overlay }}
+          MAX_RELEASES: ${{ inputs.versioned-max-releases }}
+          ARTIFACT_PATH: ${{ inputs.artifact-path }}
+          BUILD_COMMAND: ${{ inputs.build-command }}
+          SKILLS: ${{ inputs.versioned-skills }}
+        run: |
+          flags=()
+          if [[ "$SKILLS" == true ]]; then flags+=(--skill-repo "$GITHUB_REPOSITORY"); fi
+          if [[ -n "$RELEASE_OVERLAY" ]]; then flags+=(--release-overlay "$RELEASE_OVERLAY"); fi
+          python3 -B .shared-pages-helper/scripts/build_versioned_project.py \
+            --repository "$GITHUB_REPOSITORY" --site-url "$SITE_URL" \
+            --release-prefix "$RELEASE_PREFIX" --max-releases "$MAX_RELEASES" --artifact-path "$ARTIFACT_PATH" \
+            --output .versioned-pages --build-command "$BUILD_COMMAND" "${flags[@]}"
+
       - name: Build web site
+        if: inputs.versioned-site-url == ''
         shell: bash
         run: ${{ inputs.build-command }}
 
       - name: Setup Pages
+        if: inputs.publish-pages
         uses: actions/configure-pages@v6
 
       - name: Upload artifact
+        if: inputs.publish-pages
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ${{ inputs.artifact-path }}
+          path: ${{ inputs.versioned-site-url != '' && '.versioned-pages' || inputs.artifact-path }}
 
   deploy:
+    if: inputs.publish-pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -29,6 +29,8 @@ opens. Keyboard navigation keeps the active option in view.
 Use `SelectItem::new(value, label).with_icon(image_url)` to show a decorative
 image beside the selected label and each option; labels remain the searchable
 and accessible names. Popup images load lazily.
+Options in different languages can set `option_language` to supply a BCP 47
+tag for screen readers and bidirectional text.
 
 ## Example
 

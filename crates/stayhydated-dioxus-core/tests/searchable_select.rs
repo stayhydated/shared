@@ -28,6 +28,11 @@ fn LanguageSelect() -> Element {
             aria_label: "Language",
             placeholder: "Search languages...",
             empty_message: "No languages found",
+            option_language: |locale: Locale| match locale {
+                Locale::En => "en-US",
+                Locale::Fr => "fr-FR",
+                Locale::De => "de-DE",
+            },
             value: Some(locale.into()),
             on_value_change: move |value| locale.set(value),
         }
@@ -169,6 +174,22 @@ impl HasKeyboardData for KeyData {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
+}
+
+#[test]
+fn language_labels_carry_their_own_tags_without_affecting_selection() {
+    let (mut dom, input) = language_select();
+    type_query(&mut dom, input, "français");
+    let filtered = dioxus::ssr::render(&dom);
+    assert!(
+        filtered.contains("lang=\"fr-FR\" dir=\"auto\""),
+        "{filtered}"
+    );
+    assert!(filtered.contains(">Français</span>"), "{filtered}");
+    assert!(!filtered.contains("lang=\"en-US\""), "{filtered}");
+    press_key(&mut dom, input, Key::ArrowDown);
+    press_key(&mut dom, input, Key::Enter);
+    assert!(dioxus::ssr::render(&dom).contains("Some(Fr)"));
 }
 
 #[test]

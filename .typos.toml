@@ -2,3 +2,7 @@
 
 [files]
 extend-exclude = [ "*.ftl", "*.snap" ]
+
+[default.extend-identifiers]
+TryWriteable = "TryWriteable"
+writeable = "writeable"

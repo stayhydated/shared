@@ -505,6 +505,26 @@ express. The audit recognizes both `deploy-pages.yml` and
 `deploy-pages-compat.yml` in `.github/workflows/gh-pages.yml`. It checks for a
 caller. Review the chosen workflow revision and inputs separately.
 
+### Versioned project Pages
+
+On a project that wants release and master selection, read the versioned
+consumer section of [Shared's Pages guide](https://github.com/stayhydated/shared/blob/master/PAGES.md)
+at the same Shared revision as its reusable workflow. Preserve the existing
+build commands, demo tool versions, and artifact layout.
+
+Set `versioned-site-url`, the primary crate's `versioned-release-prefix`,
+and the exact `versioned-helper-revision`. Enable `versioned-skills` only
+for projects with published skills. Keep the consumer's stable tag and lock
+immutable. A site-only overlay must name the exact release commit and remain
+a separately reviewable patch.
+
+For public Pages, run the versioned deployment only for the current master
+commit after successful same-repository push CI and release publication, or
+manually after publication. Build-only consumers can set `publish-pages:
+false` to run the same assembly without configuring or deploying a site.
+Verify the root selects the latest stable snapshot and the latest stable
+LLM and Skills pins agree with the version shown in the header.
+
 ## Validation checklist
 
 For edits, use the consumer's repository-standard checks for the changed

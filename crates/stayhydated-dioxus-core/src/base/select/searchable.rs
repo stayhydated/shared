@@ -54,6 +54,9 @@ pub fn SearchableSelect<T: Clone + PartialEq + 'static>(
     #[props(default)] disabled: ReadSignal<bool>,
     #[props(default = "Search options...".to_owned())] placeholder: String,
     #[props(default = "No matches found".to_owned())] empty_message: String,
+    /// BCP 47 language tags for labels written in a different language.
+    #[props(default)]
+    option_language: Option<Callback<T, &'static str>>,
     /// Initial popup state for an uncontrolled select.
     #[props(default)]
     default_open: ReadSignal<bool>,
@@ -247,10 +250,14 @@ pub fn SearchableSelect<T: Clone + PartialEq + 'static>(
                     onpointercancel: move |_| pointer_start.set(None),
                     for index in matches() {
                         {
-                            let (label, icon, item_disabled, is_selected) = {
+                            let (label, icon, item_disabled, is_selected, language) = {
                                 let data = data.read();
                                 let item = &data.items[index];
-                                (item.label.clone(), item.icon.clone(), item.disabled, selected().as_ref() == Some(&item.value))
+                                (
+                                    item.label.clone(), item.icon.clone(), item.disabled,
+                                    selected().as_ref() == Some(&item.value),
+                                    option_language.map(|language| language.call(item.value.clone())),
+                                )
                             };
                             let has_icon = icon.is_some();
                             rsx! {
@@ -277,7 +284,10 @@ pub fn SearchableSelect<T: Clone + PartialEq + 'static>(
                                     if let Some(src) = icon {
                                         img { class: "dx-select-option-icon", src, alt: "", aria_hidden: "true", width: 24, height: 24, loading: "lazy", decoding: "async" }
                                     }
-                                    span { class: "dx-select-option-label", "{label}" }
+                                    span {
+                                        class: "dx-select-option-label", lang: language,
+                                        dir: language.map(|_| "auto"), "{label}",
+                                    }
                                     if is_selected { Icon { class: "dx-select-check-icon".to_owned(), width: 16, height: 16, icon: LdCheck } }
                                 }
                             }
