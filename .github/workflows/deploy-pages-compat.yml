@@ -24,6 +24,10 @@ on:
         description: Published stable release tag prefix, or none for master-only.
         type: string
         required: false
+      versioned-max-releases:
+        description: Maximum number of published stable releases to build.
+        type: number
+        default: 1
       versioned-helper-revision:
         description: Full Shared source SHA for the versioned builder.
         type: string
@@ -137,6 +141,7 @@ jobs:
           SITE_URL: ${{ inputs.versioned-site-url }}
           RELEASE_PREFIX: ${{ inputs.versioned-release-prefix }}
           RELEASE_OVERLAY: ${{ inputs.versioned-release-overlay }}
+          MAX_RELEASES: ${{ inputs.versioned-max-releases }}
           ARTIFACT_PATH: ${{ inputs.artifact-path }}
           BUILD_COMMAND: ${{ inputs.build-command }}
           SKILLS: ${{ inputs.versioned-skills }}
@@ -146,7 +151,7 @@ jobs:
           if [[ -n "$RELEASE_OVERLAY" ]]; then flags+=(--release-overlay "$RELEASE_OVERLAY"); fi
           python3 -B .shared-pages-helper/scripts/build_versioned_project.py \
             --repository "$GITHUB_REPOSITORY" --site-url "$SITE_URL" \
-            --release-prefix "$RELEASE_PREFIX" --artifact-path "$ARTIFACT_PATH" \
+            --release-prefix "$RELEASE_PREFIX" --max-releases "$MAX_RELEASES" --artifact-path "$ARTIFACT_PATH" \
             --output .versioned-pages --build-command "$BUILD_COMMAND" "${flags[@]}"
 
       - name: Build web site

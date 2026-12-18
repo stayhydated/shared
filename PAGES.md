@@ -162,6 +162,8 @@ pass these inputs alongside its existing build commands and tool versions:
   that prefix, not sibling-crate releases. Use `none` if no published release
   has the required site sources. This stages only `master/`, with no Skills
   install button or release aliases for LLM docs.
+- `versioned-max-releases`: set only when the project can build more than one
+  stable release with these commands. Defaults to one.
 - `versioned-helper-revision`: the same full Shared commit SHA as the
   workflow reference. The reusable workflow checks out the helper at that SHA.
 - `versioned-skills`: set to `true` when the project publishes skills.

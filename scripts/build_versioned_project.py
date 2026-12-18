@@ -178,6 +178,15 @@ def build_snapshot(worktree, artifact_path, site_url, base, slug, build_command)
     env["STAYHYDATED_SITE_BASE_PATH"] = f"{base}/{slug}".lstrip("/")
     env["STAYHYDATED_SITE_URL"] = f"{site_url}/{slug}"
     env["MDBOOK_BUILD__CREATE_MISSING"] = "false"
+    book = worktree / "book" / "book.toml"
+    if book.is_file():
+        configured = tomllib.loads(book.read_text(encoding="utf-8")).get("output", {}).get("html", {}).get("site-url")
+        if isinstance(configured, str):
+            unversioned = f"/{base}" if base else ""
+            if configured.startswith(f"{unversioned}/"):
+                env["MDBOOK_OUTPUT__HTML__SITE_URL"] = (
+                    f"{unversioned}/{slug}/" + configured.removeprefix(f"{unversioned}/")
+                )
     print(f"Building {slug} at {env['STAYHYDATED_SITE_URL']}", flush=True)
     command("bash", "-euo", "pipefail", "-c", build_command, cwd=worktree, env=env)
     artifact = worktree / artifact_path
