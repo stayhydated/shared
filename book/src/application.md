@@ -48,6 +48,16 @@ selection signal when your application owns the selected value. Disabled items
 remain visible but cannot be selected. The [language selector][select-example]
 shows the complete component shape.
 
+For an already-localized site, derive the selectable enum with
+`#[iso_types::iso_locale]` from the app's es-fluent configuration. Enable
+`stayhydated-dioxus`'s `locale-picker` feature and build the options once
+with `locale::items(Language::iter())`. Labels use each language's own name
+(English, Français), regardless of the selected UI language. Multiple
+regional or script variants retain their distinguishing labels. Pass
+`option_language: |language: Language| language.code()` to annotate each
+option; keep the es-fluent manager responsible for localized controls
+and updating the active language.
+
 ## Verify the result
 
 Check the configured identity and destinations before rendering. In a browser,

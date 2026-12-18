@@ -29,7 +29,12 @@ and deployment.
 
 The `select` module includes `SearchableSelect<T>` for filtering typed options
 through a search bar. See the [core component guide][core] for its language
-selector example.
+selector example. On an already-localized site, enable the opt-in
+`locale-picker` feature to build the options with
+`locale::items(Language::iter())` from an iso-types `#[iso_locale]` enum.
+Pass `option_language: |language: Language| language.code()` to tag each
+label with its own language, and keep es-fluent responsible for switching
+the site locale and translating the picker controls.
 
 ## Example
 

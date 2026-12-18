@@ -1,6 +1,8 @@
 mod app;
 mod embedded_demo;
 mod landing;
+#[cfg(feature = "locale-picker")]
+pub mod locale;
 mod portal;
 mod project;
 mod project_site;

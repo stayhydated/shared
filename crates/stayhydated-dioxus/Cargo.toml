@@ -9,13 +9,18 @@ publish.workspace = true
 repository.workspace = true
 readme = "README.md"
 
+[features]
+locale-picker = [ "dep:iso-types", "dep:writeable" ]
+
 [dependencies]
 bon = { workspace = true }
 dioxus = { features = [ "lib", "router" ], workspace = true }
 dioxus-free-icons = { features = [ "lucide" ], workspace = true }
 dioxus-primitives = { workspace = true }
+iso-types = { features = [ "locales" ], optional = true, workspace = true }
 stayhydated-dioxus-core = { workspace = true }
 stayhydated-site = { workspace = true }
+writeable = { optional = true, workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { features = [ "Clipboard", "Navigator", "Window" ], workspace = true }
