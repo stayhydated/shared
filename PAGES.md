@@ -99,3 +99,48 @@ After CI passes, push a new `pages-vX.Y.Z` tag at that commit, matching
 checks the version and creates a GitHub release with the archive and checksum.
 Use a new workspace version for subsequent releases. Branch pushes do not
 publish bundles or crates.
+
+## Add version selection to a project site
+
+Shared does not host a Pages site. The version picker is assembled into each
+consumer's own site, including its landing page, demos, and book. Use one
+complete build per version. Build `master` at `PROJECT/master` and each
+released checkout at `PROJECT/vX.Y.Z`. Build your book, demos, and other
+assets for those bases as well; moving an existing Dioxus build into a deeper
+directory does not change its compiled asset URLs.
+
+For new Dioxus builds, pass the base to
+`WebBuildConfig::github_pages(root).dioxus_base_path(base)`. For an older
+release that predates this API, set `web.app.base_path` in the isolated
+checkout's Dioxus configuration before running its existing locked build.
+Do not change the release tag or its lockfile.
+
+```sh
+# Set these to the exact commits used to build the two complete snapshots.
+master_sha=$(git -C "$MASTER_CHECKOUT" rev-parse HEAD)
+release_sha=$(git -C "$RELEASE_CHECKOUT" rev-parse 'refs/tags/koruma-v0.15.0^{commit}')
+test "$release_sha" = "$(git -C "$RELEASE_CHECKOUT" rev-parse HEAD)"
+
+python3 -B /path/to/shared/scripts/build_versioned_site.py \
+  --master "$MASTER_CHECKOUT/web/dist" \
+  --release "0.15.0=$RELEASE_CHECKOUT/web/dist" \
+  --skill-repo stayhydated/koruma --master-revision "$master_sha" \
+  --release-revision "0.15.0=$release_sha" --output preview/koruma
+
+python3 -m http.server --bind 127.0.0.1 --directory preview 8765
+```
+
+Open <http://127.0.0.1:8765/koruma/> locally. Repeat `--release` and
+`--release-revision` for other published stable versions. Pass only releases
+whose tags you verified; the assembler cannot infer what source built a
+directory. Start with a fresh output path. The latest staged stable release
+is the default, and the picker keeps your route and anchor when available.
+
+For a released version, the skill command uses `npx skills add OWNER/REPO@SHA`.
+It pins the project skills to the same immutable commit as that site's
+snapshot. Choose a newer release and copy its command to upgrade; the
+`master` preview has no skill install command. Omit all skill flags only on
+a site that doesn't advertise skill installation.
+
+Preview output is local until you explicitly pass it to the consumer's own
+deployment. This command does not enable Pages, deploy, or create releases.
