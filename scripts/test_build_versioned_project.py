@@ -118,6 +118,7 @@ class BuildProjectTests(unittest.TestCase):
         self.assertTrue((self.output / "index.html").is_file())
         self.assertEqual(self.git("status", "--short"), "")
         self.assertEqual(self.git("worktree", "list", "--porcelain").count("worktree "), 1)
+        self.assertEqual(self.git("for-each-ref", "refs/shared-pages"), "")
 
     def test_master_only_does_not_publish_unreleased_llm_mirror_at_root(self):
         self.run_builder("none")

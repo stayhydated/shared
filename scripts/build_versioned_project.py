@@ -244,10 +244,16 @@ def build(args):
         releases = []
         revisions = []
         for version, tag in tags:
-            command("git", "fetch", "--quiet", "--no-tags", "--depth=1", "origin", f"refs/tags/{tag}", cwd=root)
-            sha = command("git", "rev-parse", "FETCH_HEAD^{commit}", cwd=root, capture=True).strip()
             slug = f"v{version}"
-            artifacts = build_clean_snapshot(root, snapshots, sha, master_sha, args, base, slug, overlay)
+            # A namespace per invocation avoids relying on mutable FETCH_HEAD
+            # or changing the source checkout's public tag refs.
+            ref = f"refs/shared-pages/{snapshots.name}/{slug}"
+            with ExitStack() as refs:
+                command("git", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--depth=1",
+                        "origin", f"refs/tags/{tag}:{ref}", cwd=root)
+                refs.callback(command, "git", "update-ref", "-d", ref, cwd=root)
+                sha = command("git", "rev-parse", ref + "^{commit}", cwd=root, capture=True).strip()
+                artifacts = build_clean_snapshot(root, snapshots, sha, master_sha, args, base, slug, overlay)
             releases.append((version, artifacts))
             revisions.append((version, sha))
         stage(
