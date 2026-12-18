@@ -20,9 +20,10 @@ def skill_markup(command):
         return '<span class="shared-site-skill-unreleased">Choose a release to install skills.</span>'
     return (
         '<details class="shared-site-skill">'
-        '<summary>Install skills</summary>'
+        '<summary aria-label="Install skills">Skills</summary>'
+        '<div class="shared-site-skill-panel">'
         f'<code data-shared-skill-command>{html.escape(command)}</code> '
         '<button type="button" data-shared-skill-copy hidden>Copy command</button> '
         '<span data-shared-skill-status role="status"></span>'
-        '</details>'
+        '</div></details>'
     )

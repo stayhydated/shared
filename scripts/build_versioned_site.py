@@ -67,7 +67,7 @@ def stage(master, releases, output, *, skill_repo=None, master_revision=None, re
         versions[version] = Path(source).resolve()
     order = sorted(versions, key=lambda s: tuple(map(int, s.split("."))), reverse=True)
     sites = {f"v{v}": versions[v] for v in order} | {"master": master.resolve()}
-    labels = {f"v{v}": v for v in order} | {"master": "Unreleased (master)"}
+    labels = {f"v{v}": f"v{v}" for v in order} | {"master": "Unreleased"}
     revisions = dict(release_revisions)
     if skill_repo:
         if not master_revision or set(revisions) != set(versions) or len(revisions) != len(release_revisions):
@@ -131,8 +131,8 @@ def stage(master, releases, output, *, skill_repo=None, master_revision=None, re
                 '<nav id="shared-site-versions" aria-label="Site versions"'
                 + (' data-versioned-skills' if skill_repo else "")
                 + ">"
-                f'<label id="shared-site-version-control" hidden>Version '
-                f'<select id="shared-site-version">{options}</select></label>'
+                f'<label id="shared-site-version-control" hidden><span class="shared-site-sr-only">Site version</span>'
+                f'<select id="shared-site-version">{options}</select><span class="shared-site-version-arrow" aria-hidden="true">▾</span></label>'
                 f'<details id="shared-site-version-links"><summary>Version: {labels[slug]}</summary>'
                 f'<ul>{links}</ul></details>'
                 + (skill_markup(commands[slug]) if skill_repo else "")
