@@ -134,7 +134,23 @@ Open <http://127.0.0.1:8765/koruma/> locally. Repeat `--release` and
 `--release-revision` for other published stable versions. Pass only releases
 whose tags you verified; the assembler cannot infer what source built a
 directory. Start with a fresh output path. The latest staged stable release
-is the default, and the picker keeps your route and anchor when available.
+is the default. With JavaScript enabled, unversioned links carry the query
+and fragment into that release.
+
+Selecting a different version opens one new document so that scripts,
+WebAssembly and book assets come from the selected build. The picker looks
+up the current route in the staged site index. It keeps the query on a
+matching page and keeps the fragment if the destination HTML contains that
+ID. A missing page goes straight to the selected version's home page.
+Without JavaScript, the version links still open the matching static page
+or its fallback.
+
+Browsers with same-origin view transitions can cross-fade between builds
+unless the reader prefers reduced motion. Try switching on a demo and partway
+through an mdBook chapter, then use Back and Forward. Check the selected
+version, the chapter heading, and the version directory of each loaded asset.
+In browsers with the Navigation API, an unanchored chapter can also carry its
+scroll position across the switch.
 
 The site root also serves that latest stable snapshot's `llms.txt`,
 `llms-full.txt`, and `llms/` Markdown mirror when present. It never fills

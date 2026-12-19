@@ -30,7 +30,7 @@ def skill_markup(command):
         '<path d="M16 4H6a2 2 0 0 0-2 2v10"/></svg>'
         '</button>'
         '<details data-shared-skill-fallback>'
-        '<summary>Skills command</summary>'
+        '<summary aria-label="Skills command">Skills</summary>'
         '<div class="shared-site-skill-panel">'
         f'<code data-shared-skill-command>{escaped}</code>'
         '</div></details>'

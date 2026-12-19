@@ -59,6 +59,48 @@ class VersionedSiteTest(unittest.TestCase):
         self.assertIn('<base href="./">', staged)
         self.assertIn('src="../../shared-site-versions.js"', staged)
 
+    def test_loads_picker_before_paint_without_rewriting_snapshot_assets(self):
+        master = self.site("master")
+        stable = self.site("v1.2.3")
+        for site in (master, stable):
+            (site / "index.html").write_text(
+                '<html><HEAD>\n<script>const text = "</head>";</script>\n'
+                f'<base href="/owner/project/{site.name}/">\n</HEAD>\n'
+                '<body class="dark"><div id="main"></div>'
+                f'<script type="module" src="assets/{site.name}-dxhabc.js"></script></body></html>'
+            )
+        stage(master, [("1.2.3", stable)], self.output)
+        for site in (master, stable):
+            source = (site / "index.html").read_text()
+            page = (self.output / site.name / "index.html").read_text()
+            self.assertEqual(page.count("shared-site-versions.css"), 1)
+            self.assertEqual(page.count("shared-site-versions.js"), 1)
+            self.assertLess(page.index("<base"), page.index("shared-site-versions.css"))
+            self.assertLess(page.index("shared-site-versions.js"), page.index("</HEAD>"))
+            self.assertIn(f'blocking="render" src="../shared-site-versions.js" data-version="{site.name}"', page)
+            self.assertIn('<body class="dark"><nav id="shared-site-versions"', page)
+            self.assertIn('<select id="shared-site-version" autocomplete="off">', page)
+            self.assertTrue(page.endswith(source[source.index('<div id="main">'):]))
+
+    def test_implicit_head_and_script_free_deep_links(self):
+        master = self.site("master")
+        stable = self.site("v1.0.0")
+        for site in (master, stable):
+            (site / "book/chapter.html").write_text(
+                '<html><title>Chapter</title><body><h1 id="chapter">Title</h1></body></html>'
+            )
+        stage(master, [("1.0.0", stable)], self.output)
+        page = (self.output / "master/book/chapter.html").read_text()
+        self.assertLess(page.index("shared-site-versions.js"), page.index("<body>"))
+        self.assertIn('<details id="shared-site-version-links">', page)
+        self.assertIn('<a href="../../v1.0.0/book/chapter.html">v1.0.0</a>', page)
+        self.assertIn('<a href="../../master/book/chapter.html" aria-current="true">', page)
+        alias = (self.output / "book/chapter.html").read_text()
+        self.assertNotIn("shared-site-versions", alias)
+        self.assertIn('<noscript><meta http-equiv="refresh" content="0; url=../v1.0.0/book/chapter.html"></noscript>', alias)
+        self.assertIn('<a href="../v1.0.0/book/chapter.html">Open the site</a>', alias)
+        self.assertIn("location.replace(document.links[0].href + location.search + location.hash)", alias)
+
     def write_llms(self, site, version):
         mirror = site / "llms"
         mirror.mkdir()

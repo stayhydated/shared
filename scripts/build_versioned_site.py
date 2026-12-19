@@ -22,18 +22,28 @@ class Page(HTMLParser):
     def __init__(self, source):
         super().__init__()
         self.anchors = set()
+        self.head_end = None
         self.body = None
         self.base = None
         self.lines = source.splitlines(keepends=True)
         self.feed(source)
+
+    def source_offset(self):
+        line, column = self.getpos()
+        return sum(map(len, self.lines[: line - 1])) + column
+
+    def handle_endtag(self, tag):
+        if tag == "head" and self.head_end is None:
+            self.head_end = self.source_offset()
 
     def handle_starttag(self, tag, attrs):
         self.anchors.update(value for key, value in attrs if value and key == "id")
         if tag == "base" and self.base is None:
             self.base = dict(attrs).get("href")
         if tag == "body" and self.body is None:
-            line, column = self.getpos()
-            self.body = sum(map(len, self.lines[: line - 1])) + column + len(self.get_starttag_text())
+            if self.head_end is None:
+                self.head_end = self.source_offset()
+            self.body = self.source_offset() + len(self.get_starttag_text())
 
 
 def route(page):
@@ -52,11 +62,14 @@ def picker_prefix(slug, page, document):
 
 def redirect(destination):
     url = html.escape(destination, quote=True)
+    # Only one redirect should run. A static refresh can't carry the incoming
+    # query or fragment, so reserve it for visitors without scripting.
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<title>Open the site</title>'
-        f'<meta http-equiv="refresh" content="0; url={url}">'
-        f'<a href="{url}">Open the site</a></html>\n'
+        f'<noscript><meta http-equiv="refresh" content="0; url={url}"></noscript>'
+        f'<a href="{url}">Open the site</a>'
+        '<script>location.replace(document.links[0].href + location.search + location.hash)</script></html>\n'
     )
 
 
@@ -127,21 +140,28 @@ def stage(master, releases, output, *, skill_repo=None, master_revision=None, re
                 f'{" aria-current=\"true\"" if key == slug else ""}>{label}</a></li>'
                 for key, label in labels.items()
             )
-            picker = (
+            # Resolve against the snapshot's base and install the transition
+            # handlers before first paint. Defer still lets the body parse.
+            head = (
                 f'<link rel="stylesheet" href="{prefix}{ASSETS[1]}">'
+                f'<script defer blocking="render" src="{prefix}{ASSETS[0]}" data-version="{slug}"></script>'
+            )
+            picker = (
                 '<nav id="shared-site-versions" aria-label="Site versions"'
                 + (' data-versioned-skills' if skill_repo else "")
                 + ">"
                 f'<label id="shared-site-version-control" hidden><span class="shared-site-sr-only">Site version</span>'
-                f'<select id="shared-site-version">{options}</select><span class="shared-site-version-arrow" aria-hidden="true">▾</span></label>'
+                f'<select id="shared-site-version" autocomplete="off">{options}</select><span class="shared-site-version-arrow" aria-hidden="true">▾</span></label>'
                 f'<details id="shared-site-version-links"><summary>Version: {labels[slug]}</summary>'
                 f'<ul>{links}</ul></details>'
                 + (skill_markup(commands[slug]) if skill_repo else "")
                 + '</nav>'
-                f'<script defer src="{prefix}{ASSETS[0]}" data-version="{slug}"></script>'
             )
             content = path.read_text(encoding="utf-8")
-            path.write_text(content[:document.body] + picker + content[document.body:], encoding="utf-8")
+            path.write_text(
+                content[:document.head_end] + head + content[document.head_end:document.body]
+                + picker + content[document.body:], encoding="utf-8",
+            )
 
     assets = Path(__file__).parent
     code = (assets / ASSETS[0]).read_text(encoding="utf-8")
