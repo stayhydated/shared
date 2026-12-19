@@ -22,6 +22,7 @@
         }, 1800);
       } catch {
         status.textContent = "Clipboard unavailable. Select and copy the displayed command.";
+        button.hidden = true;
         fallback.hidden = false;
         fallback.open = true;
         fallback.querySelector("summary").focus();

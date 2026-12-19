@@ -32,3 +32,4 @@ class SiteSkillCommandsTest(unittest.TestCase):
         self.assertIn('role="status"', markup)
         self.assertLess(markup.index("</button>"), markup.index("<details"))
         self.assertIn('aria-label="Copy skills command"', markup)
+        self.assertIn('<summary aria-label="Skills command">Skills</summary>', markup)

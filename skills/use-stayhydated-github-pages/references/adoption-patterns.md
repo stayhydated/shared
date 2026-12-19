@@ -525,6 +525,14 @@ false` to run the same assembly without configuring or deploying a site.
 Verify the root selects the latest stable snapshot and the latest stable
 LLM and Skills pins agree with the version shown in the header.
 
+Start at the assembled project root on desktop and mobile. Use the header
+picker on a deep demo route and a book chapter with a query and heading
+fragment. Check that a switch loads one destination document and that the
+scripts and WebAssembly belong to that version. Test the missing-page
+fallback, Back and Forward, and the release's exact Skills command.
+Reduced motion should skip the cross-fade. With JavaScript disabled, check
+the static version links and manual Skills command.
+
 ## Validation checklist
 
 For edits, use the consumer's repository-standard checks for the changed

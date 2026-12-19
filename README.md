@@ -31,6 +31,10 @@ The [Pages build check](.github/actions/check-pages/action.yml) runs the
 standard publication build in CI without deploying. Links in this checkout
 describe development on `master`.
 
+The [version picker](PAGES.md#add-version-selection-to-a-project-site)
+opens the matching page in another build. Supported browsers can cross-fade
+between versions while each build loads its own scripts and WebAssembly.
+
 ## Crates
 
 Start with `stayhydated-dioxus` for a configured site shell, `stayhydated-site`
