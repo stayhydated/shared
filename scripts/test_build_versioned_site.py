@@ -97,9 +97,8 @@ class VersionedSiteTest(unittest.TestCase):
         self.assertIn('<a href="../../master/book/chapter.html" aria-current="true">', page)
         alias = (self.output / "book/chapter.html").read_text()
         self.assertNotIn("shared-site-versions", alias)
-        self.assertIn('<noscript><meta http-equiv="refresh" content="0; url=../v1.0.0/book/chapter.html"></noscript>', alias)
+        self.assertIn('<meta http-equiv="refresh" content="0; url=../v1.0.0/book/chapter.html">', alias)
         self.assertIn('<a href="../v1.0.0/book/chapter.html">Open the site</a>', alias)
-        self.assertIn("location.replace(document.links[0].href + location.search + location.hash)", alias)
 
     def write_llms(self, site, version):
         mirror = site / "llms"

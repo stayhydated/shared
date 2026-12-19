@@ -62,14 +62,11 @@ def picker_prefix(slug, page, document):
 
 def redirect(destination):
     url = html.escape(destination, quote=True)
-    # Only one redirect should run. A static refresh can't carry the incoming
-    # query or fragment, so reserve it for visitors without scripting.
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<title>Open the site</title>'
-        f'<noscript><meta http-equiv="refresh" content="0; url={url}"></noscript>'
-        f'<a href="{url}">Open the site</a>'
-        '<script>location.replace(document.links[0].href + location.search + location.hash)</script></html>\n'
+        f'<meta http-equiv="refresh" content="0; url={url}">'
+        f'<a href="{url}">Open the site</a></html>\n'
     )
 
 

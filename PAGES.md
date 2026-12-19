@@ -134,8 +134,7 @@ Open <http://127.0.0.1:8765/koruma/> locally. Repeat `--release` and
 `--release-revision` for other published stable versions. Pass only releases
 whose tags you verified; the assembler cannot infer what source built a
 directory. Start with a fresh output path. The latest staged stable release
-is the default. With JavaScript enabled, unversioned links carry the query
-and fragment into that release.
+is the default.
 
 Selecting a different version opens one new document so that scripts,
 WebAssembly and book assets come from the selected build. The picker looks
