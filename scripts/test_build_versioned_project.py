@@ -126,6 +126,28 @@ class BuildProjectTests(unittest.TestCase):
         self.assertFalse((self.output / "llms.txt").exists())
         self.assertFalse((self.output / "v1.2.0").exists())
 
+    def test_snapshot_normalizes_surrounding_slashes_in_dioxus_base(self):
+        (self.repo / "web/Dioxus.toml").write_text('[web.app]\nbase_path = "/project/"\n')
+        self.git("commit", "-qam", "use a rooted Dioxus base")
+        self.run_builder("none")
+        page = (self.output / "master/index.html").read_text()
+        self.assertIn('<base href="/project/master/">', page)
+
+    def test_snapshot_at_domain_root_uses_the_slug_as_its_base(self):
+        (self.repo / "web/Dioxus.toml").write_text('[web.app]\nbase_path = "/"\n')
+        (self.repo / "book/book.toml").write_text('[output.html]\nsite-url = "/book/"\n')
+        self.git("commit", "-qam", "use a root site")
+        self.run_builder("none", "--site-url", "https://example.test")
+        page = (self.output / "master/index.html").read_text()
+        self.assertIn('<base href="/master/">', page)
+
+    def test_snapshot_rejects_an_unrelated_dioxus_base(self):
+        (self.repo / "web/Dioxus.toml").write_text('[web.app]\nbase_path = "/other/"\n')
+        self.git("commit", "-qam", "use a different Dioxus base")
+        result = self.run_builder("none", succeed=False)
+        self.assertIn("expected the existing unversioned Dioxus base", result.stderr)
+        self.assertFalse(self.output.exists())
+
     def write_overlay(self, path, before, after, commit=None):
         overlay = self.repo / ".github/pages-overlays"
         overlay.mkdir(parents=True)

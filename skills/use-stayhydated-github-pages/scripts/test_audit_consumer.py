@@ -174,6 +174,14 @@ class SitemapOutputTests(unittest.TestCase):
         with self.assertRaisesRegex(AuditError, "guide/index.html"):
             self.audit(f"<url><loc>{self.site}guide</loc></url>")
 
+    def test_sitemap_keeps_semicolons_in_filenames(self):
+        entry = f"<url><loc>{self.site}guide;part.md?lang=fr#intro</loc></url>"
+        (self.dist / "guide").touch()
+        with self.assertRaisesRegex(AuditError, "guide;part.md"):
+            self.audit(entry)
+        (self.dist / "guide;part.md").touch()
+        self.audit(entry)
+
     def test_encoded_sitemap_paths_match_preview_filenames(self):
         directory = self.dist / "docs mirror"
         directory.mkdir()

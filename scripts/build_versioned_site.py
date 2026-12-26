@@ -16,6 +16,7 @@ from site_skill_commands import skill_command, skill_markup
 STABLE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 ASSETS = ("shared-site-versions.js", "shared-site-versions.css")
 INTERNAL_PAGES = {"404.html", "print.html", "toc.html"}
+CURRENT_LINK = ' aria-current="true"'
 
 
 class Page(HTMLParser):
@@ -25,12 +26,13 @@ class Page(HTMLParser):
         self.head_end = None
         self.body = None
         self.base = None
-        self.lines = source.splitlines(keepends=True)
+        # HTMLParser counts only LF, even when text contains Unicode line separators.
+        self.line_offsets = [0] + [match.end() for match in re.finditer("\n", source)]
         self.feed(source)
 
     def source_offset(self):
         line, column = self.getpos()
-        return sum(map(len, self.lines[: line - 1])) + column
+        return self.line_offsets[line - 1] + column
 
     def handle_endtag(self, tag):
         if tag == "head" and self.head_end is None:
@@ -134,7 +136,7 @@ def stage(master, releases, output, *, skill_repo=None, master_revision=None, re
             )
             links = "".join(
                 f'<li><a href="{prefix}{key}/{quote(route(page) if page in pages[key] else "")}"'
-                f'{" aria-current=\"true\"" if key == slug else ""}>{label}</a></li>'
+                f'{CURRENT_LINK if key == slug else ""}>{label}</a></li>'
                 for key, label in labels.items()
             )
             # Resolve against the snapshot's base and install the transition
