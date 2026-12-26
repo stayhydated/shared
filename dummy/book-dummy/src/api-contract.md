@@ -46,6 +46,7 @@ network operation.
 - Keep `MAX_DEMO_INPUTS` as the three-input limit for interactive clients.
 - Allow the library contract to accept workloads outside the interactive limit,
   including an empty iterator, which sums to `0`.
+- Cap the synthetic `prompt_tokens` estimate at 65,535 while summing all operands.
 
 `numbers_from_entropy` and `request_from_entropy` provide deterministic
 workloads for generated examples. They include extreme and mixed-sign operands

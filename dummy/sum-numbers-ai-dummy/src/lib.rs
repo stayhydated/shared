@@ -195,7 +195,10 @@ fn latency_ms(request: &SumRequest) -> u16 {
 }
 
 fn prompt_tokens(request: &SumRequest) -> u16 {
-    28 + request.numbers.len() as u16 * 3
+    u16::try_from(request.numbers.len())
+        .unwrap_or(u16::MAX)
+        .saturating_mul(3)
+        .saturating_add(28)
 }
 
 #[cfg(test)]
@@ -218,6 +221,16 @@ mod tests {
 
         assert_eq!(response.sum, i128::from(i64::MAX) + 9);
         assert_eq!(response.model_result, "9223372036854775816");
+    }
+
+    #[test]
+    fn large_requests_cap_the_token_estimate_without_truncating_the_sum() {
+        for (count, tokens) in [(21_835, 65_533), (21_836, u16::MAX), (65_536, u16::MAX)] {
+            let response = sum(std::iter::repeat_n(1, count));
+
+            assert_eq!(response.sum, count as i128);
+            assert_eq!(response.provider.prompt_tokens, tokens, "{count} operands");
+        }
     }
 
     #[test]
