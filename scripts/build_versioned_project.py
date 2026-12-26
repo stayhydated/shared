@@ -68,14 +68,16 @@ def update_dioxus_base(worktree, base, slug):
         return
     source = path.read_text(encoding="utf-8")
     app = tomllib.loads(source).get("web", {}).get("app", {})
-    if app.get("base_path") not in {base, "/" + base}:
+    configured = app.get("base_path")
+    if not isinstance(configured, str) or configured.strip("/") != base:
         raise ValueError(f"{path}: expected the existing unversioned Dioxus base {base!r}")
+    versioned = f"{base}/{slug}".lstrip("/")
     sections = re.split(r"(?m)(?=^\[)", source)
     for i, section in enumerate(sections):
         if re.match(r"^\[web\.app\][^\S\n]*(?:#.*)?\n", section):
             sections[i], count = re.subn(
                 r"(?m)^([ \t]*base_path[ \t]*=[ \t]*)(?:\"[^\"\n]*\"|'[^'\n]*')",
-                lambda match: f'{match[1]}"{base}/{slug}"', section,
+                lambda match: f'{match[1]}"{versioned}"', section,
             )
             if count == 1:
                 path.write_text("".join(sections), encoding="utf-8")
