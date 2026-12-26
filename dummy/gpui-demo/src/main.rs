@@ -18,6 +18,11 @@ use wasm_bindgen::prelude::*;
 const DEMO_MARKER: &str = "sum-numbers-ai-gpui-demo";
 const DEFAULT_INPUTS: [&str; MAX_DEMO_INPUTS] = ["8", "13", "21"];
 
+fn valid_operand_edit(value: &str) -> bool {
+    // Allow a sign while typing. The total still requires a complete integer.
+    matches!(value, "" | "-" | "+") || value.parse::<i64>().is_ok()
+}
+
 struct SumDemo {
     inputs: [Entity<InputState>; MAX_DEMO_INPUTS],
     _subscriptions: Vec<Subscription>,
@@ -29,7 +34,7 @@ impl SumDemo {
             cx.new(|cx| {
                 InputState::new(window, cx)
                     .default_value(value)
-                    .validate(|value, _| value.parse::<i64>().is_ok())
+                    .validate(|value, _| valid_operand_edit(value))
             })
         });
         let subscriptions = inputs
@@ -219,6 +224,18 @@ fn launch(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signed_operands_can_be_entered_one_character_at_a_time() {
+        for value in ["-9223372036854775808", "+42"] {
+            for end in 0..=value.len() {
+                let prefix = &value[..end];
+                assert!(valid_operand_edit(prefix), "editing {prefix:?}");
+            }
+        }
+        assert!(!valid_operand_edit("-9223372036854775809"));
+        assert!(!valid_operand_edit("--1"));
+    }
 
     #[test]
     fn gpui_demo_has_exactly_three_default_inputs() {
