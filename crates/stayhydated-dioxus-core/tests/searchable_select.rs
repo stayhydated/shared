@@ -76,10 +76,20 @@ fn type_query(dom: &mut VirtualDom, input: ElementId, query: &str) {
 }
 
 fn press_key(dom: &mut VirtualDom, input: ElementId, key: Key) {
-    let data = dioxus::html::PlatformEventData::new(Box::new(key));
-    dom.runtime()
-        .handle_event("keydown", Event::new(Rc::new(data), true).into_any(), input);
+    dispatch_key(dom, input, key, false);
+}
+
+fn dispatch_key(
+    dom: &mut VirtualDom,
+    input: ElementId,
+    key: Key,
+    composing: bool,
+) -> Event<dyn std::any::Any> {
+    let data = dioxus::html::PlatformEventData::new(Box::new(KeyData { key, composing }));
+    let event = Event::new(Rc::new(data), true).into_any();
+    dom.runtime().handle_event("keydown", event.clone(), input);
     settle(dom);
+    event
 }
 
 // Renderer event data drives the actual component handlers in the virtual DOM.
@@ -106,7 +116,7 @@ macro_rules! event_converter {
         FormData::new(InputData($event.downcast::<String>().unwrap().clone()))
     };
     (@data KeyboardData, $event:ident) => {
-        KeyboardData::new(KeyData($event.downcast::<Key>().unwrap().clone()))
+        KeyboardData::new($event.downcast::<KeyData>().unwrap().clone())
     };
     (@data $data:ident, $event:ident) => {{
         let _ = $event;
@@ -142,7 +152,11 @@ impl HasFormData for InputData {
     }
 }
 
-struct KeyData(Key);
+#[derive(Clone)]
+struct KeyData {
+    key: Key,
+    composing: bool,
+}
 
 impl ModifiersInteraction for KeyData {
     fn modifiers(&self) -> keyboard_types::Modifiers {
@@ -152,7 +166,7 @@ impl ModifiersInteraction for KeyData {
 
 impl HasKeyboardData for KeyData {
     fn key(&self) -> Key {
-        self.0.clone()
+        self.key.clone()
     }
 
     fn code(&self) -> keyboard_types::Code {
@@ -168,7 +182,7 @@ impl HasKeyboardData for KeyData {
     }
 
     fn is_composing(&self) -> bool {
-        false
+        self.composing
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -244,6 +258,23 @@ fn keyboard_selects_filtered_typed_value_and_reopening_clears_search() {
     assert!(reopened.contains("loading=\"lazy\""));
     assert!(reopened.contains("aria-hidden=\"true\""));
     assert_eq!(reopened.matches("role=\"option\"").count(), 3);
+}
+
+#[test]
+fn composing_keys_leave_the_search_and_selection_to_the_input_method() {
+    let (mut dom, input) = language_select();
+    type_query(&mut dom, input, "fran");
+    press_key(&mut dom, input, Key::ArrowDown);
+    for key in [Key::Enter, Key::Escape, Key::ArrowUp, Key::ArrowDown] {
+        let event = dispatch_key(&mut dom, input, key, true);
+        let popup = dioxus::ssr::render(&dom);
+        assert!(popup.contains("Some(En)"), "{popup}");
+        assert!(popup.contains("aria-expanded=true"));
+        assert!(popup.contains("value=\"fran\""));
+        assert!(event.default_action_enabled());
+    }
+    press_key(&mut dom, input, Key::Enter);
+    assert!(dioxus::ssr::render(&dom).contains("Some(Fr)"));
 }
 
 #[test]
@@ -340,13 +371,20 @@ fn large_catalog_search_reaches_the_last_item_and_closed_popup_has_no_option_row
 #[test]
 fn navigation_wraps_skips_disabled_options_and_handles_no_matches() {
     let (mut dom, input) = language_select();
-    press_key(&mut dom, input, Key::ArrowUp);
-    press_key(&mut dom, input, Key::Enter);
-    assert!(dioxus::ssr::render(&dom).contains("Some(Fr)"));
-    press_key(&mut dom, input, Key::ArrowDown);
-    press_key(&mut dom, input, Key::ArrowUp);
-    press_key(&mut dom, input, Key::Enter);
-    assert!(dioxus::ssr::render(&dom).contains("Some(Fr)"));
+    for (keys, expected) in [
+        ([Key::ArrowDown, Key::ArrowDown], "Some(Fr)"),
+        ([Key::ArrowUp, Key::ArrowDown], "Some(En)"),
+        ([Key::ArrowUp, Key::ArrowUp], "Some(En)"),
+        ([Key::ArrowDown, Key::ArrowUp], "Some(Fr)"),
+    ] {
+        for key in keys {
+            press_key(&mut dom, input, key);
+        }
+        press_key(&mut dom, input, Key::Enter);
+        let selected = dioxus::ssr::render(&dom);
+        assert!(selected.contains(expected), "{selected}");
+        assert!(selected.contains("aria-expanded=false"));
+    }
     type_query(&mut dom, input, "no match");
     for key in [
         Key::ArrowDown,

@@ -3,7 +3,7 @@ description: Build a checked-out Rust site and verify its publication output wit
 inputs:
   rust-toolchain:
     description: Rust toolchain for the site and xtask.
-    default: "1.100.1"
+    default: "1.101.0"
   dioxus-cli-version:
     description: Dioxus CLI version requirement for cargo-binstall.
     default: "=0.7.12"
@@ -12,7 +12,7 @@ inputs:
     default: "false"
   trunk-version:
     description: Trunk version requirement for Bevy builds.
-    default: "=0.22.2"
+    default: "=0.22.3"
 
 runs:
   using: composite
@@ -21,9 +21,9 @@ runs:
       with:
         toolchain: ${{ inputs.rust-toolchain }}
         targets: wasm32-unknown-unknown
-    - uses: cargo-bins/cargo-binstall@v1.29.0
+    - uses: cargo-bins/cargo-binstall@v1.31.0
       with:
-        version: "1.29.0"
+        version: "1.31.0"
     - name: Install publication tools
       shell: bash
       env:

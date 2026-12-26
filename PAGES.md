@@ -82,9 +82,12 @@ jobs:
 This checks locked metadata, runs the consumer's locked `xtask` builds in
 order, checks for a nonempty `web/dist/index.html`, and detects tracked
 lockfile drift. Keep the [deployment workflow](.github/workflows/deploy-pages.yml)
-in a separate job with its own permissions and build command. Existing
-[compatibility callers](.github/workflows/deploy-pages-compat.yml) can keep
-their deployment settings.
+in a separate job with its own permissions and build command.
+
+The check defaults to Rust 1.101.0, the same version pinned by the deployment
+workflow. The [compatibility workflow](.github/workflows/deploy-pages-compat.yml)
+continues to follow the `stable` channel for existing callers. Only GPUI demo
+builds need the additional nightly WebAssembly toolchain.
 
 ## Cut a release
 

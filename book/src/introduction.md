@@ -8,7 +8,7 @@ Use the [Pages release instructions][releases] to install the skill and
 offline guide for the same commit as your shared crates. The packaged skill
 checks its revision against the consumer's manifest and lockfile.
 
-Requires Rust 1.100 or newer. The UI and browser boundary use Dioxus 0.7.
+Requires Rust 1.101 or newer. The UI and browser boundary use Dioxus 0.7.
 These packages are unpublished: pin every directly used shared package to the
 same full Git commit in your workspace dependencies. Inherit those dependencies
 in the web and build-task packages. Update the consumer lockfile when changing
@@ -22,9 +22,9 @@ the pin; builds use `--locked`.
 | `stayhydated-xtask` | Your own build task needs documentation, site assembly, browser-demo, or preview helpers. |
 
 The configured facade reexports common core components. Add a direct core
-dependency only when you use its APIs directly. On a localized site, enable
-the `locale-picker` feature on `stayhydated-dioxus` to label each language
-option in its own language.
+dependency only when you use its APIs directly. For a localized site, enable
+the optional `locale-picker` feature on `stayhydated-dioxus` to label each
+[language option](application.md#compose-core-components) in its own language.
 
 Start by [configuring the application](application.md), then export its
 [route manifest](routes.md) for the [build task](build.md). Shared supplies the

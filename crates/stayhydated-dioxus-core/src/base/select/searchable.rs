@@ -169,7 +169,7 @@ pub fn SearchableSelect<T: Clone + PartialEq + 'static>(
     });
     let attributes = dioxus_primitives::merge_attributes(vec![base, attributes]);
     let onkeydown = move |event: KeyboardEvent| {
-        if disabled() {
+        if disabled() || event.is_composing() {
             return;
         }
         let navigation = match event.key() {
@@ -338,20 +338,16 @@ enum Navigation {
 }
 
 fn navigate(enabled: &[usize], active: Option<usize>, navigation: Navigation) -> Option<usize> {
-    let position = active.and_then(|index| enabled.iter().position(|value| *value == index));
+    let split_at_active = || active.and_then(|index| enabled.split_once(|&item| item == index));
     match navigation {
-        Navigation::First => enabled.first().copied(),
-        Navigation::Last => enabled.last().copied(),
-        Navigation::Next => enabled
-            .get(position.map_or(0, |p| (p + 1) % enabled.len()))
-            .copied(),
-        Navigation::Previous => position.map_or_else(
-            || enabled.last().copied(),
-            |p| {
-                enabled
-                    .get((p + enabled.len() - 1) % enabled.len())
-                    .copied()
-            },
-        ),
+        Navigation::First => enabled.first(),
+        Navigation::Last => enabled.last(),
+        Navigation::Next => split_at_active()
+            .and_then(|(_, after)| after.first())
+            .or_else(|| enabled.first()),
+        Navigation::Previous => split_at_active()
+            .and_then(|(before, _)| before.last())
+            .or_else(|| enabled.last()),
     }
+    .copied()
 }

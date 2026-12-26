@@ -41,6 +41,8 @@ Shared owns generic components, shells, styles, routing helpers, static
 assembly, and reusable workflows. The consumer owns identity, URLs,
 destinations, routes, project-specific CSS, demo inputs, and build sequencing.
 
+- Use Rust 1.101 or newer for this revision of the shared crates. Check the
+  consumer's local and CI toolchains before updating its pins.
 - Pin `stayhydated-dioxus`, `stayhydated-site`, and `stayhydated-xtask` to one
   full shared SHA in workspace dependencies. Keep any directly used
   `stayhydated-dioxus-core` dependency on that revision too.
