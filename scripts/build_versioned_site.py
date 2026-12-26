@@ -10,7 +10,7 @@ import shutil
 import sys
 from urllib.parse import quote, urlsplit
 
-from site_skill_commands import skill_command, skill_markup
+from site_skill_commands import MENU_GROUP, skill_command, skill_markup
 
 
 STABLE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
@@ -151,7 +151,8 @@ def stage(master, releases, output, *, skill_repo=None, master_revision=None, re
                 + ">"
                 f'<label id="shared-site-version-control" hidden><span class="shared-site-sr-only">Site version</span>'
                 f'<select id="shared-site-version" autocomplete="off">{options}</select><span class="shared-site-version-arrow" aria-hidden="true">▾</span></label>'
-                f'<details id="shared-site-version-links"><summary>Version: {labels[slug]}</summary>'
+                f'<details id="shared-site-version-links" name="{MENU_GROUP}">'
+                f'<summary>Version: {labels[slug]}</summary>'
                 f'<ul>{links}</ul></details>'
                 + (skill_markup(commands[slug]) if skill_repo else "")
                 + '</nav>'

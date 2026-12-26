@@ -92,7 +92,7 @@ class VersionedSiteTest(unittest.TestCase):
         stage(master, [("1.0.0", stable)], self.output)
         page = (self.output / "master/book/chapter.html").read_text()
         self.assertLess(page.index("shared-site-versions.js"), page.index("<body>"))
-        self.assertIn('<details id="shared-site-version-links">', page)
+        self.assertIn('<details id="shared-site-version-links" name="shared-site-menu">', page)
         self.assertIn('<a href="../../v1.0.0/book/chapter.html">v1.0.0</a>', page)
         self.assertIn('<a href="../../master/book/chapter.html" aria-current="true">', page)
         alias = (self.output / "book/chapter.html").read_text()
@@ -159,6 +159,10 @@ class VersionedSiteTest(unittest.TestCase):
         )
         release = (self.output / "v1.2.3/index.html").read_text()
         self.assertIn("owner/repo@" + "b" * 40, release)
+        # Both panels occupy the same space. Without JavaScript, opening either
+        # disclosure must close the other so its links remain clickable.
+        self.assertIn('<details id="shared-site-version-links" name="shared-site-menu">', release)
+        self.assertIn('<details data-shared-skill-fallback name="shared-site-menu">', release)
         master = (self.output / "master/index.html").read_text()
         self.assertIn("data-versioned-skills", master)
         self.assertNotIn("data-shared-skill-copy", master)
