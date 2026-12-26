@@ -100,6 +100,18 @@ class VersionedSiteTest(unittest.TestCase):
         self.assertIn('<meta http-equiv="refresh" content="0; url=../v1.0.0/book/chapter.html">', alias)
         self.assertIn('<a href="../v1.0.0/book/chapter.html">Open the site</a>', alias)
 
+    def test_unicode_line_separators_do_not_move_the_picker_into_page_content(self):
+        master = self.site("master")
+        title = "<title>Docs\u2028overview</title>"
+        (master / "index.html").write_text(
+            f"<html><head>{title}\n</head>\n<body>Chapter</body></html>", encoding="utf-8"
+        )
+        stage(master, [], self.output)
+        page = (self.output / "master/index.html").read_text(encoding="utf-8")
+        self.assertIn(f"{title}\n<link", page)
+        self.assertIn('</head>\n<body><nav id="shared-site-versions"', page)
+        self.assertTrue(page.endswith("</nav>Chapter</body></html>"))
+
     def write_llms(self, site, version):
         mirror = site / "llms"
         mirror.mkdir()

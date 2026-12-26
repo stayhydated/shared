@@ -26,12 +26,13 @@ class Page(HTMLParser):
         self.head_end = None
         self.body = None
         self.base = None
-        self.lines = source.splitlines(keepends=True)
+        # HTMLParser counts only LF, even when text contains Unicode line separators.
+        self.line_offsets = [0] + [match.end() for match in re.finditer("\n", source)]
         self.feed(source)
 
     def source_offset(self):
         line, column = self.getpos()
-        return sum(map(len, self.lines[: line - 1])) + column
+        return self.line_offsets[line - 1] + column
 
     def handle_endtag(self, tag):
         if tag == "head" and self.head_end is None:
