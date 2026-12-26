@@ -16,6 +16,7 @@ from site_skill_commands import skill_command, skill_markup
 STABLE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 ASSETS = ("shared-site-versions.js", "shared-site-versions.css")
 INTERNAL_PAGES = {"404.html", "print.html", "toc.html"}
+CURRENT_LINK = ' aria-current="true"'
 
 
 class Page(HTMLParser):
@@ -134,7 +135,7 @@ def stage(master, releases, output, *, skill_repo=None, master_revision=None, re
             )
             links = "".join(
                 f'<li><a href="{prefix}{key}/{quote(route(page) if page in pages[key] else "")}"'
-                f'{" aria-current=\"true\"" if key == slug else ""}>{label}</a></li>'
+                f'{CURRENT_LINK if key == slug else ""}>{label}</a></li>'
                 for key, label in labels.items()
             )
             # Resolve against the snapshot's base and install the transition
