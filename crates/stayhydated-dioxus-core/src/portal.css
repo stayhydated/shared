@@ -445,6 +445,11 @@
     overflow: visible;
   }
 
+  /* The absolutely positioned iframe gives an auto-sized row no height. */
+  .project-portal:has(> .fullscreen-demo) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
   .project-portal::after,
   .portal-frame {
     display: none;

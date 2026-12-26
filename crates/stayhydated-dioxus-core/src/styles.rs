@@ -61,6 +61,16 @@ mod tests {
         assert!(portal_rule.contains("margin-inline: auto"));
     }
 
+    #[test]
+    fn narrow_portals_reserve_a_row_for_embedded_demos() {
+        let (_, narrow) = include_str!("portal.css")
+            .split_once("@media (max-width: 720px), (orientation: portrait)")
+            .expect("narrow and portrait portal layout");
+        let demo_rule = rule(narrow, ".project-portal:has(> .fullscreen-demo)");
+
+        assert!(demo_rule.contains("grid-template-rows: auto minmax(0, 1fr)"));
+    }
+
     fn rule<'a>(css: &'a str, selector: &str) -> &'a str {
         css.split_once(&format!("{selector} {{"))
             .and_then(|(_, declarations)| declarations.split_once('}'))
