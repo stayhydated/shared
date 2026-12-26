@@ -5,6 +5,7 @@ import re
 
 REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*")
 REVISION = re.compile(r"[0-9a-f]{40}")
+MENU_GROUP = "shared-site-menu"
 
 
 def skill_command(repository, revision, *, unreleased=False):
@@ -29,7 +30,7 @@ def skill_markup(command):
         'stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/>'
         '<path d="M16 4H6a2 2 0 0 0-2 2v10"/></svg>'
         '</button>'
-        '<details data-shared-skill-fallback>'
+        f'<details data-shared-skill-fallback name="{MENU_GROUP}">'
         '<summary aria-label="Skills command">Skills</summary>'
         '<div class="shared-site-skill-panel">'
         f'<code data-shared-skill-command>{escaped}</code>'
