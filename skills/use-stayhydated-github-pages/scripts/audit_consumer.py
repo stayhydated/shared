@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TypeAlias, cast
-from urllib.parse import ParseResult, unquote, urlparse
+from urllib.parse import ParseResult, unquote, urlparse, urlsplit
 
 import tomllib
 
@@ -495,7 +495,7 @@ def check_dist(
         if not location_text:
             raise AuditError("web/dist/sitemap.xml contains an empty URL location")
 
-        location_url = urlparse(location_text)
+        location_url = urlsplit(location_text)
         location_origin = (
             location_url.scheme.lower(),
             location_url.netloc.lower(),
