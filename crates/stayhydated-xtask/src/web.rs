@@ -1,10 +1,11 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context as _, bail};
 use bon::Builder;
 use cargo_metadata::MetadataCommand;
+use percent_encoding::percent_decode_str;
 use stayhydated_site_data::SiteRouteManifest;
 use strum::IntoStaticStr;
 use walkdir::WalkDir;
@@ -441,17 +442,22 @@ where
 }
 
 fn route_fallback_path(path: &str) -> Option<PathBuf> {
-    let path = path.trim().trim_matches('/');
+    let path = path.trim().split(['?', '#']).next()?.trim_matches('/');
     if path.is_empty() {
         return None;
     }
 
     let mut relative = PathBuf::new();
     for segment in path.split('/') {
-        if segment.is_empty() || segment == "." || segment == ".." || segment.contains('\\') {
+        // Match the preview server's filenames without introducing new path components.
+        let segment = percent_decode_str(segment).decode_utf8().ok()?;
+        if segment.contains(['/', '\\', '\0']) {
             return None;
         }
-        relative.push(segment);
+        let Some(Component::Normal(name)) = Path::new(segment.as_ref()).components().next() else {
+            return None;
+        };
+        relative.push(name);
     }
     relative.push("index.html");
     Some(relative)
@@ -710,6 +716,30 @@ mod tests {
             route_fallback_path("/zh/demos/").as_deref(),
             Some(std::path::Path::new("zh/demos/index.html"))
         );
+    }
+
+    #[test]
+    fn fallbacks_use_decoded_url_paths_without_queries_or_fragments() {
+        let temp = tempfile::tempdir().expect("temporary site");
+        let dist = temp.path();
+        write(&dist.join("index.html"), "Home");
+        write_route_fallbacks(
+            dist,
+            &[
+                "/search/?page=0",
+                "/guide/Caf%C3%A9%20notes/#start",
+                "/100%2520/",
+            ],
+        )
+        .expect("write route fallbacks");
+
+        for path in [
+            "search/index.html",
+            "guide/Café notes/index.html",
+            "100%20/index.html",
+        ] {
+            assert_eq!(fs::read_to_string(dist.join(path)).expect(path), "Home");
+        }
     }
 
     #[test]

@@ -16,6 +16,10 @@ Application paths receive fallback `index.html` files during assembly. Static
 paths describe files produced by other build steps. Both appear in the sitemap;
 declaring a static path does not build or copy that output.
 
+Assembly decodes each URL segment once and ignores queries and fragments
+when naming fallback files. For example, `/quick%20start/?lang=en#intro`
+uses `quick start/index.html`. The sitemap keeps the original URL.
+
 Use `SiteRouteManifest::new` when you need an explicit set with no implied static
 outputs. Use `SiteRouteManifest::project` or a `ProjectSite` manifest preset
 when you produce the standard `/book/`, `/llms.txt`, and `/llms-full.txt` outputs.
