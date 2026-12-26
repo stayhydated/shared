@@ -143,7 +143,7 @@ fn update_total(
 fn result_text(values: &[i64]) -> String {
     let response = sum_with_request(&SumRequest::new(values.iter().copied()));
     format!(
-        "Total {} · {} operands · verified {}",
+        "Total {} - {} operands - verified {}",
         response.sum,
         response.numbers.len(),
         response.verified
@@ -157,7 +157,10 @@ mod tests {
     #[test]
     fn default_bevy_inputs_match_the_demo_limit_and_sum_to_42() {
         assert_eq!(DEFAULT_INPUTS.len(), MAX_DEMO_INPUTS);
-        assert!(result_text(&DEFAULT_INPUTS).contains("Total 42"));
+        let text = result_text(&DEFAULT_INPUTS);
+        assert!(text.contains("Total 42"));
+        // Bevy's bundled font lacks the middle dot used by the other demos.
+        assert!(text.is_ascii());
     }
 
     #[test]
@@ -182,7 +185,7 @@ mod tests {
         let mut output = world.query_filtered::<&Text, With<TotalOutput>>();
         assert_eq!(
             output.single(world).unwrap().0,
-            "Total 43 · 3 operands · verified true"
+            "Total 43 - 3 operands - verified true"
         );
     }
 }

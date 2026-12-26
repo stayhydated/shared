@@ -12,7 +12,7 @@ routes, and optional outputs remain consumer-owned. Follow the
 Use the [versioned Pages bundle and CI check](../../PAGES.md) for the
 consumer's shared revision.
 
-Requires Rust 1.100 or newer. This is an unpublished Git-sourced package; keep
+Requires Rust 1.101 or newer. This is an unpublished Git-sourced package; keep
 directly used shared packages on the same revision. Web assembly invokes the
 consumer's Dioxus 0.7 Web build with `--locked`; it requires an up-to-date consumer
 `Cargo.lock` and generated inputs.

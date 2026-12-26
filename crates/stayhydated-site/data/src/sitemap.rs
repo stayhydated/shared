@@ -10,7 +10,7 @@ where
     I: IntoIterator<Item = P>,
     P: AsRef<str>,
 {
-    let mut writer = Writer::new_with_indent(Vec::new(), b' ', 2);
+    let mut writer = Writer::new_with_indent(Vec::new(), ' ', 2);
     write_event(
         &mut writer,
         Event::Decl(BytesDecl::new("1.0", Some("UTF-8"), None)),
