@@ -3,7 +3,6 @@
 [advisories]
 # Limit unmaintained reports to direct workspace dependencies; vulnerabilities
 # and yanked dependency checks still cover the complete dependency graph.
-ignore = [  ]
 unmaintained = "workspace"
 
 [sources]
