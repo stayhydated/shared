@@ -131,11 +131,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Check the temporary Linux advisory policy
+        run: python3 -I -B -m unittest discover -s .github/actions/linux-zbus-policy
+      - uses: ./.github/actions/linux-zbus-policy
       - name: Check dependency advisories and sources
         uses: EmbarkStudios/cargo-deny-action@v2.1.5 # cargo-deny 0.22.2
         with:
           rust-version: ${{ env.RUSTUP_TOOLCHAIN }}
-          arguments: "--workspace --all-features --locked"
+          log-level: info
+          arguments: "--workspace --all-features --locked --config deny.ci.toml"
           command: check
           command-arguments: "advisories sources"
 

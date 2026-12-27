@@ -1,0 +1,7 @@
+name: Prepare the Linux Zbus advisory policy
+description: Keep the workspace policy and limit the temporary exception to the locked GPUI paths
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: python3 -I "$GITHUB_ACTION_PATH/prepare.py"
