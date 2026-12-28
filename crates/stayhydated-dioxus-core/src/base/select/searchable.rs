@@ -87,6 +87,7 @@ pub fn SearchableSelect<T: Clone + PartialEq + 'static>(
     let mut active = use_signal(|| None::<usize>);
     let mut scroll_target = use_signal(|| None::<usize>);
     let mut pointer_start = use_signal(|| None::<(usize, f64, f64)>);
+    let mut ignore_click = use_signal(|| false);
     let matches = use_memo(move || data.read().matching(&query()));
     let enabled = use_memo(move || {
         matches
@@ -117,6 +118,7 @@ pub fn SearchableSelect<T: Clone + PartialEq + 'static>(
         active.set(None);
         scroll_target.set(None);
         pointer_start.set(None);
+        ignore_click.set(false);
     });
     let commit = use_callback(move |index: usize| {
         if disabled() {
@@ -268,16 +270,25 @@ pub fn SearchableSelect<T: Clone + PartialEq + 'static>(
                                     "data-disabled": item_disabled, "data-selected": is_selected, "data-has-icon": has_icon,
                                     onmouseenter: move |_| { if !item_disabled { active.set(Some(index)); } },
                                     onpointerdown: move |event| {
-                                        if item_disabled || event.trigger_button() != Some(MouseButton::Primary) { return; }
+                                        if event.trigger_button() != Some(MouseButton::Primary) { return; }
                                         event.prevent_default();
                                         let p = event.client_coordinates();
                                         pointer_start.set(Some((index, p.x, p.y)));
+                                        ignore_click.set(false);
                                     },
                                     onpointerup: move |event| {
                                         let Some((start_index, x, y)) = pointer_start.take() else { return; };
-                                        if item_disabled || start_index != index || event.trigger_button() != Some(MouseButton::Primary) { return; }
+                                        // A drag between options targets the listbox. Leave the next option click alone.
+                                        if start_index != index { return; }
+                                        // Touch clicks can report the starting coordinates even after a drag.
                                         let p = event.client_coordinates();
-                                        if event.pointer_type() != "touch" || (p.x-x).powi(2) + (p.y-y).powi(2) <= 25.0 {
+                                        let dragged = event.pointer_type() == "touch"
+                                            && (p.x-x).powi(2) + (p.y-y).powi(2) > 25.0;
+                                        ignore_click.set(dragged);
+                                    },
+                                    // Closing on pointerup can retarget the click to a control behind the popup.
+                                    onclick: move |_| {
+                                        if !ignore_click.take() {
                                             commit.call(index);
                                         }
                                     },

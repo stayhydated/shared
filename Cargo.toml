@@ -19,7 +19,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 repository = "https://github.com/stayhydated/shared"
 rust-version = "1.101"
-version = "0.3.0"
+version = "0.4.0"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
@@ -44,13 +44,13 @@ percent-encoding = "2.3.2"
 pulldown-cmark = { default-features = false, version = "0.13.6" }
 quick-xml = "0.43.0"
 ratzilla = "0.3.1"
-stayhydated-dioxus = { path = "crates/stayhydated-dioxus", version = "0.3.0" }
-stayhydated-dioxus-core = { path = "crates/stayhydated-dioxus-core", version = "0.3.0" }
-stayhydated-site = { path = "crates/stayhydated-site", version = "0.3.0" }
-stayhydated-site-data = { path = "crates/stayhydated-site/data", version = "0.3.0" }
-stayhydated-xtask = { path = "crates/stayhydated-xtask", version = "0.3.0" }
+stayhydated-dioxus = { path = "crates/stayhydated-dioxus", version = "0.4.0" }
+stayhydated-dioxus-core = { path = "crates/stayhydated-dioxus-core", version = "0.4.0" }
+stayhydated-site = { path = "crates/stayhydated-site", version = "0.4.0" }
+stayhydated-site-data = { path = "crates/stayhydated-site/data", version = "0.4.0" }
+stayhydated-xtask = { path = "crates/stayhydated-xtask", version = "0.4.0" }
 strum = "0.28.0"
-sum-numbers-ai-dummy = { path = "dummy/sum-numbers-ai-dummy", version = "0.3.0" }
+sum-numbers-ai-dummy = { path = "dummy/sum-numbers-ai-dummy", version = "0.4.0" }
 tempfile = "3.27.0"
 tracing = "0.1.45"
 trybuild = "1.0.128"
@@ -58,7 +58,7 @@ ttf-inter = { default-features = false, features = [ "regular" ], version = "0.1
 unic-langid = "0.9.6"
 walkdir = "3.1.1"
 wasm-bindgen = "0.2.131"
-web-dummy = { path = "dummy/web-dummy", version = "0.3.0" }
+web-dummy = { path = "dummy/web-dummy", version = "0.4.0" }
 web-sys = "0.3.108"
 wgpu = { default-features = false, version = "31.0.1" }
 writeable = "0.6.4"

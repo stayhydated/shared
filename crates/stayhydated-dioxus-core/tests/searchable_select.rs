@@ -2,7 +2,10 @@ use std::rc::Rc;
 
 use dioxus::core::{ElementId, Mutation, NoOpMutations};
 use dioxus::html::{
-    HasFileData, HasFormData, HasKeyboardData, ModifiersInteraction, input_data::keyboard_types,
+    HasFileData, HasFormData, HasKeyboardData, HasMouseData, HasPointerData,
+    InteractionElementOffset, InteractionLocation, ModifiersInteraction, PointerInteraction,
+    geometry::{ClientPoint, ElementPoint, PagePoint, ScreenPoint},
+    input_data::{MouseButton, MouseButtonSet, keyboard_types},
 };
 use dioxus::prelude::*;
 use stayhydated_dioxus_core::select::{SearchableSelect, SelectItem};
@@ -118,6 +121,12 @@ macro_rules! event_converter {
     (@data KeyboardData, $event:ident) => {
         KeyboardData::new($event.downcast::<KeyData>().unwrap().clone())
     };
+    (@data MouseData, $event:ident) => {
+        MouseData::new(*$event.downcast::<TestPoint>().unwrap())
+    };
+    (@data PointerData, $event:ident) => {
+        PointerData::new(*$event.downcast::<TestPoint>().unwrap())
+    };
     (@data $data:ident, $event:ident) => {{
         let _ = $event;
         panic!("unsupported test event: {}", stringify!($data))
@@ -188,6 +197,175 @@ impl HasKeyboardData for KeyData {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
+}
+
+#[derive(Clone, Copy)]
+struct TestPoint(f64, &'static str);
+
+impl InteractionLocation for TestPoint {
+    fn client_coordinates(&self) -> ClientPoint {
+        ClientPoint::new(self.0, 0.0)
+    }
+
+    fn screen_coordinates(&self) -> ScreenPoint {
+        ScreenPoint::new(self.0, 0.0)
+    }
+
+    fn page_coordinates(&self) -> PagePoint {
+        PagePoint::new(self.0, 0.0)
+    }
+}
+
+impl InteractionElementOffset for TestPoint {
+    fn element_coordinates(&self) -> ElementPoint {
+        ElementPoint::new(self.0, 0.0)
+    }
+}
+
+impl ModifiersInteraction for TestPoint {
+    fn modifiers(&self) -> keyboard_types::Modifiers {
+        keyboard_types::Modifiers::empty()
+    }
+}
+
+impl PointerInteraction for TestPoint {
+    fn trigger_button(&self) -> Option<MouseButton> {
+        Some(MouseButton::Primary)
+    }
+
+    fn held_buttons(&self) -> MouseButtonSet {
+        MouseButtonSet::empty()
+    }
+}
+
+impl HasMouseData for TestPoint {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl HasPointerData for TestPoint {
+    fn pointer_id(&self) -> i32 {
+        1
+    }
+    fn pointer_type(&self) -> String {
+        self.1.into()
+    }
+    fn is_primary(&self) -> bool {
+        true
+    }
+    fn width(&self) -> f64 {
+        1.0
+    }
+    fn height(&self) -> f64 {
+        1.0
+    }
+    fn pressure(&self) -> f32 {
+        0.5
+    }
+    fn tangential_pressure(&self) -> f32 {
+        0.0
+    }
+    fn tilt_x(&self) -> i32 {
+        0
+    }
+    fn tilt_y(&self) -> i32 {
+        0
+    }
+    fn twist(&self) -> i32 {
+        0
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+fn filtered_options<const N: usize>(
+    dom: &mut VirtualDom,
+    input: ElementId,
+    query: &str,
+) -> [ElementId; N] {
+    let data = dioxus::html::PlatformEventData::new(Box::new(query.to_owned()));
+    dom.runtime()
+        .handle_event("input", Event::new(Rc::new(data), true).into_any(), input);
+    dom.render_immediate_to_vec()
+        .edits
+        .iter()
+        .filter_map(|edit| match edit {
+            Mutation::NewEventListener { name, id } if name == "pointerdown" => Some(*id),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .try_into()
+        .expect("each matching option handles pointer events")
+}
+
+fn point(
+    dom: &mut VirtualDom,
+    option: ElementId,
+    name: &'static str,
+    x: f64,
+    pointer_type: &'static str,
+) {
+    let data = dioxus::html::PlatformEventData::new(Box::new(TestPoint(x, pointer_type)));
+    dom.runtime()
+        .handle_event(name, Event::new(Rc::new(data), true).into_any(), option);
+    settle(dom);
+}
+
+#[test]
+fn touch_keeps_the_option_mounted_until_click_and_ignores_drags() {
+    let (mut dom, input) = language_select();
+    let [option] = filtered_options(&mut dom, input, "Français");
+    for distance in [7.0, 5.0] {
+        point(&mut dom, option, "pointerdown", 100.0, "touch");
+        point(&mut dom, option, "pointerup", 100.0 + distance, "touch");
+        let released = dioxus::ssr::render(&dom);
+        assert!(released.contains("Some(En)"), "{released}");
+        assert!(released.contains("role=\"option\""), "{released}");
+
+        // A browser can synthesize the click at the original touch position.
+        point(&mut dom, option, "click", 100.0, "touch");
+        let clicked = dioxus::ssr::render(&dom);
+        if distance > 5.0 {
+            assert!(clicked.contains("Some(En)"), "{clicked}");
+            assert!(clicked.contains("role=\"option\""), "{clicked}");
+        } else {
+            assert!(clicked.contains("Some(Fr)"), "{clicked}");
+            assert!(!clicked.contains("role=\"option\""), "{clicked}");
+        }
+    }
+}
+
+#[test]
+fn dragging_between_options_does_not_consume_the_next_click() {
+    let (mut dom, input) = language_select();
+    let [english, french] = filtered_options(&mut dom, input, "n");
+    point(&mut dom, english, "pointerdown", 100.0, "mouse");
+    point(&mut dom, french, "pointerup", 150.0, "mouse");
+    let released = dioxus::ssr::render(&dom);
+    assert!(released.contains("Some(En)"), "{released}");
+
+    // The browser targets the listbox for this drag. A later option click is independent.
+    point(&mut dom, french, "click", 0.0, "");
+    let clicked = dioxus::ssr::render(&dom);
+    assert!(clicked.contains("Some(Fr)"), "{clicked}");
+}
+
+#[test]
+fn click_without_pointer_input_only_selects_enabled_options() {
+    let (mut dom, input) = language_select();
+    let [disabled] = filtered_options(&mut dom, input, "Deutsch");
+    point(&mut dom, disabled, "click", 0.0, "");
+    let rendered = dioxus::ssr::render(&dom);
+    assert!(rendered.contains("Some(En)"), "{rendered}");
+    assert!(rendered.contains("role=\"option\""), "{rendered}");
+
+    let [enabled] = filtered_options(&mut dom, input, "Français");
+    point(&mut dom, enabled, "click", 0.0, "");
+    let rendered = dioxus::ssr::render(&dom);
+    assert!(rendered.contains("Some(Fr)"), "{rendered}");
+    assert!(!rendered.contains("role=\"option\""), "{rendered}");
 }
 
 #[test]
