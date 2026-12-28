@@ -24,6 +24,12 @@ mod tests {
     }
 
     #[test]
+    fn skills_tooltip_preserves_command_case() {
+        let code = rule(include_str!("layout.css"), ".skills-command-tooltip code");
+        assert!(code.contains("text-transform: none"));
+    }
+
+    #[test]
     fn skills_command_tooltip_uses_a_yellow_border() {
         let layout_css = include_str!("layout.css");
 

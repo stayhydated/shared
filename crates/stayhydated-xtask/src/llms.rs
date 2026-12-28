@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -161,13 +162,20 @@ fn write_llms_markdown_files(
 fn build_llms_txt(chapters: &[ChapterInfo<'_>], base_url: &str, markdown_dir_name: &str) -> String {
     let base_url = base_url.trim_end_matches('/');
     let directory = utf8_percent_encode(markdown_dir_name, CHAPTER_PATH);
-    let mut output = String::new();
-    output.push_str("## Docs\n\n");
+    let mut output = String::from("## Docs\n\n");
 
     for chapter in chapters {
+        // mdBook gives us plain text, including punctuation originally inside code spans.
+        output.push_str("- [");
+        for ch in chapter.name.chars() {
+            if matches!(ch, '\\' | '[' | ']' | '*' | '_' | '`' | '~' | '<' | '&') {
+                output.push('\\');
+            }
+            output.push(ch);
+        }
         let path = utf8_percent_encode(&chapter.path, CHAPTER_PATH);
-        let url = format!("{base_url}/{directory}/{path}");
-        output.push_str(&format!("- [{}]({})\n", chapter.name, url));
+        writeln!(output, "]({base_url}/{directory}/{path})")
+            .expect("writing to a String cannot fail");
     }
 
     output
@@ -338,6 +346,8 @@ fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) ->
 
 #[cfg(test)]
 mod tests {
+    use pulldown_cmark::TextMergeStream;
+
     use super::*;
 
     fn write_book(book_dir: &Path) {
@@ -390,6 +400,42 @@ mod tests {
 - [Getting Started](https://example.com/project/llms/getting_started.md)
 "
         );
+    }
+
+    #[test]
+    fn llms_index_preserves_literal_chapter_titles_as_link_text() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        let book = temp.path().join("book");
+        write_book(&book);
+        fs::write(
+            book.join("src/SUMMARY.md"),
+            r"# Summary
+
+- [Use `]`, `<input>` and `*args*` with `\`](introduction.md)
+",
+        )
+        .expect("write a chapter title with literal Markdown punctuation");
+        build_workspace_llms(temp.path(), "https://example.test/project", None)
+            .expect("generate chapter index");
+
+        let index =
+            fs::read_to_string(temp.path().join("web/public/llms.txt")).expect("read index");
+        let mut events = TextMergeStream::new(Parser::new(&index));
+        let url = events
+            .find_map(|event| match event {
+                Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url),
+                _ => None,
+            })
+            .expect("the chapter title should link to the Markdown mirror");
+        assert_eq!(
+            url.as_ref(),
+            "https://example.test/project/llms/introduction.md"
+        );
+        assert_eq!(
+            events.next(),
+            Some(Event::Text("Use ], <input> and *args* with \\".into()))
+        );
+        assert_eq!(events.next(), Some(Event::End(TagEnd::Link)));
     }
 
     #[test]
