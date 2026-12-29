@@ -1,7 +1,8 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use anyhow::Context as _;
 use bon::Builder;
@@ -29,17 +30,27 @@ pub struct LlmsConfig<'a> {
     pub markdown_dir_name: &'a str,
 }
 
+/// Generates the indexes in `web/public` and replaces a dedicated Markdown mirror
+/// beneath it. A custom mirror must be a relative subdirectory without parent segments.
 pub fn build_workspace_llms(
     workspace_root: &Path,
     base_url: &str,
     markdown_dir_name: Option<&str>,
 ) -> anyhow::Result<()> {
     let markdown_dir_name = markdown_dir_name.unwrap_or("llms");
+    let mirror = Path::new(markdown_dir_name);
+    anyhow::ensure!(
+        mirror.file_name().is_some()
+            && mirror
+                .components()
+                .all(|part| matches!(part, Component::Normal(_) | Component::CurDir)),
+        "Expected a Markdown mirror subdirectory of web/public, got {markdown_dir_name:?}"
+    );
     let output_dir = workspace_root.join("web").join("public");
     let book_root = workspace_root.join("book");
     let llms_path = output_dir.join("llms.txt");
     let llms_full_path = output_dir.join("llms-full.txt");
-    let llms_markdown_dir = output_dir.join(markdown_dir_name);
+    let llms_markdown_dir = output_dir.join(mirror);
 
     build(
         LlmsConfig::builder()
@@ -161,13 +172,20 @@ fn write_llms_markdown_files(
 fn build_llms_txt(chapters: &[ChapterInfo<'_>], base_url: &str, markdown_dir_name: &str) -> String {
     let base_url = base_url.trim_end_matches('/');
     let directory = utf8_percent_encode(markdown_dir_name, CHAPTER_PATH);
-    let mut output = String::new();
-    output.push_str("## Docs\n\n");
+    let mut output = String::from("## Docs\n\n");
 
     for chapter in chapters {
+        // mdBook gives us plain text, including punctuation originally inside code spans.
+        output.push_str("- [");
+        for ch in chapter.name.chars() {
+            if matches!(ch, '\\' | '[' | ']' | '*' | '_' | '`' | '~' | '<' | '&') {
+                output.push('\\');
+            }
+            output.push(ch);
+        }
         let path = utf8_percent_encode(&chapter.path, CHAPTER_PATH);
-        let url = format!("{base_url}/{directory}/{path}");
-        output.push_str(&format!("- [{}]({})\n", chapter.name, url));
+        writeln!(output, "]({base_url}/{directory}/{path})")
+            .expect("writing to a String cannot fail");
     }
 
     output
@@ -338,6 +356,8 @@ fn build_llms_full_txt(chapters: &[ChapterInfo<'_>], markdown_dir_name: &str) ->
 
 #[cfg(test)]
 mod tests {
+    use pulldown_cmark::TextMergeStream;
+
     use super::*;
 
     fn write_book(book_dir: &Path) {
@@ -390,6 +410,42 @@ mod tests {
 - [Getting Started](https://example.com/project/llms/getting_started.md)
 "
         );
+    }
+
+    #[test]
+    fn llms_index_preserves_literal_chapter_titles_as_link_text() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        let book = temp.path().join("book");
+        write_book(&book);
+        fs::write(
+            book.join("src/SUMMARY.md"),
+            r"# Summary
+
+- [Use `]`, `<input>` and `*args*` with `\`](introduction.md)
+",
+        )
+        .expect("write a chapter title with literal Markdown punctuation");
+        build_workspace_llms(temp.path(), "https://example.test/project", None)
+            .expect("generate chapter index");
+
+        let index =
+            fs::read_to_string(temp.path().join("web/public/llms.txt")).expect("read index");
+        let mut events = TextMergeStream::new(Parser::new(&index));
+        let url = events
+            .find_map(|event| match event {
+                Event::Start(Tag::Link { dest_url, .. }) => Some(dest_url),
+                _ => None,
+            })
+            .expect("the chapter title should link to the Markdown mirror");
+        assert_eq!(
+            url.as_ref(),
+            "https://example.test/project/llms/introduction.md"
+        );
+        assert_eq!(
+            events.next(),
+            Some(Event::Text("Use ], <input> and *args* with \\".into()))
+        );
+        assert_eq!(events.next(), Some(Event::End(TagEnd::Link)));
     }
 
     #[test]
@@ -560,6 +616,18 @@ mod tests {
     }
 
     #[test]
+    fn workspace_mirror_requires_a_dedicated_subdirectory() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        write_book(&temp.path().join("book"));
+        for name in ["", "."] {
+            let error = build_workspace_llms(temp.path(), "https://example.test", Some(name))
+                .expect_err("the public directory itself is not a Markdown mirror");
+            assert!(error.to_string().contains("subdirectory"));
+        }
+        assert!(!temp.path().join("web/public").exists());
+    }
+
+    #[test]
     fn builds_workspace_llms_indexes_and_markdown_mirror() {
         let temp = tempfile::tempdir().expect("temporary directory should be created");
         write_book(&temp.path().join("book"));
@@ -583,8 +651,12 @@ mod tests {
                 .contains("# Setup")
         );
 
-        build_workspace_llms(temp.path(), "https://example.com/project", Some("markdown"))
-            .expect("custom markdown directory should build");
-        assert!(public.join("markdown/guide/setup.md").is_file());
+        build_workspace_llms(
+            temp.path(),
+            "https://example.com/project",
+            Some("docs/markdown"),
+        )
+        .expect("custom markdown directory should build");
+        assert!(public.join("docs/markdown/guide/setup.md").is_file());
     }
 }

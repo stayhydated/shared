@@ -180,6 +180,20 @@ fn renders_tab_and_select_primitives() {
 }
 
 #[test]
+fn select_wrappers_forward_popup_state() {
+    #[component]
+    fn OpenSelects() -> Element {
+        rsx! {
+            select::Select::<String> { default_open: true, "Single" }
+            select::SelectMulti::<String> { open: Some(true), "Multiple" }
+        }
+    }
+
+    let html = render(rsx! { OpenSelects {} });
+    assert_eq!(html.matches("data-state=\"open\"").count(), 2, "{html}");
+}
+
+#[test]
 fn public_newtypes_preserve_values() {
     let text = DisplayText::new("text");
     assert_eq!(<DisplayText as AsRef<str>>::as_ref(&text), "text");

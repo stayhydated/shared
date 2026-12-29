@@ -95,6 +95,8 @@ fn renders_project_metadata_and_responsive_portal_destinations() {
     assert!(html.contains("Git"));
     assert!(html.contains("portal-skills-copy"));
     assert!(html.contains("Copy skills command"));
+    assert!(!html.contains("Copy manually"));
+    assert!(!html.contains("is-copied"));
     assert!(html.contains("An example project."));
 }
 

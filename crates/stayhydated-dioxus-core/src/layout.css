@@ -68,10 +68,12 @@
 }
 
 .skills-command-tooltip {
+  --arrow-offset: 1rem;
+
   position: absolute;
   z-index: 1000;
   bottom: 100%;
-  left: 50%;
+  left: calc(50% - var(--arrow-offset));
   max-width: min(34rem, calc(100vw - 2rem));
   margin-bottom: 0.55rem;
   padding: 0.55rem 0.7rem;
@@ -83,7 +85,6 @@
     0 0 18px rgba(255, 255, 0, 0.34),
     0 0 44px rgba(255, 255, 0, 0.16),
     0 18px 72px rgba(0, 0, 0, 0.92);
-  transform: translateX(-50%);
   animation: skills-tooltip-in 140ms ease both;
 }
 
@@ -92,14 +93,16 @@
   overflow-x: auto;
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 0.82rem;
+  letter-spacing: normal;
   line-height: 1.45;
+  text-transform: none;
   white-space: nowrap;
 }
 
 .skills-command-tooltip::after {
   position: absolute;
   top: calc(100% - 0.25rem);
-  left: 50%;
+  left: var(--arrow-offset);
   width: 0.5rem;
   height: 0.5rem;
   border-right: 1px solid rgba(255, 255, 0, 0.72);
@@ -112,12 +115,12 @@
 @keyframes skills-tooltip-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 0.2rem);
+    transform: translateY(0.2rem);
   }
 
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 

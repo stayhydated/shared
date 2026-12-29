@@ -63,11 +63,14 @@ pub fn StayhydatedProjectPageMetadata(
 
 #[component]
 pub(crate) fn ProjectSkillsCopyButton(command: &'static str) -> Element {
-    let mut copied = use_signal(|| false);
-    let copy_label = if copied() {
-        "Copied"
-    } else {
-        "Copy skills command"
+    let mut copy = use_action(copy_text_to_clipboard);
+    let result = copy.value();
+    let copied = matches!(result, Some(Ok(_)));
+    let copy_label = match result {
+        Some(Ok(_)) => "Copied",
+        Some(Err(_)) => "Copy failed. Try again",
+        None if copy.pending() => "Copying skills command",
+        None => "Copy skills command",
     };
 
     rsx! {
@@ -77,19 +80,16 @@ pub(crate) fn ProjectSkillsCopyButton(command: &'static str) -> Element {
                 as: move |trigger_attrs: Vec<Attribute>| {
                     rsx! {
                         button {
-                            class: if copied() {
+                            class: if copied {
                                 "skills-copy-button is-copied"
                             } else {
                                 "skills-copy-button"
                             },
                             r#type: "button",
                             "aria-label": copy_label,
-                            onclick: move |_| {
-                                copy_text_to_clipboard(command);
-                                copied.set(true);
-                            },
+                            onclick: move |_| copy.call(command),
                             ..trigger_attrs,
-                            if copied() {
+                            if copied {
                                 Icon {
                                     class: "skills-copy-icon".to_string(),
                                     width: 16,
@@ -104,7 +104,7 @@ pub(crate) fn ProjectSkillsCopyButton(command: &'static str) -> Element {
                                     icon: LdCopy,
                                 }
                             }
-                            span { class: "skills-copy-status", "{copy_label}" }
+                            span { class: "skills-copy-status", role: "status", "{copy_label}" }
                         }
                     }
                 }
@@ -115,26 +115,40 @@ pub(crate) fn ProjectSkillsCopyButton(command: &'static str) -> Element {
                 code { "{command}" }
             }
         }
+        if let Some(Err(_)) = result {
+            label {
+                "Copy manually "
+                input { readonly: true, size: "14", value: command }
+            }
+        }
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-fn copy_text_to_clipboard(value: &str) {
+async fn copy_text_to_clipboard(value: &'static str) -> dioxus::Result<()> {
     if let Some(window) = web_sys::window() {
-        let _ = window.navigator().clipboard().write_text(value);
+        let clipboard = window.navigator().clipboard();
+        if !clipboard.is_null_or_undefined() && clipboard.write_text(value).await.is_ok() {
+            return Ok(());
+        }
     }
+    Err(dioxus::CapturedError::msg("Could not copy skills command"))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn copy_text_to_clipboard(_value: &str) {}
+fn copy_text_to_clipboard(_value: &'static str) -> std::future::Ready<dioxus::Result<()>> {
+    std::future::ready(Err(dioxus::CapturedError::msg("Clipboard unavailable")))
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn native_clipboard_helper_is_a_safe_noop() {
-        copy_text_to_clipboard("npx skills add example/project");
+    #[cfg(not(target_arch = "wasm32"))]
+    fn native_clipboard_does_not_report_success() {
+        let result = copy_text_to_clipboard("npx skills add example/project").into_inner();
+        assert!(result.is_err());
     }
 
     #[test]
