@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use anyhow::Context as _;
 use bon::Builder;
@@ -30,17 +30,27 @@ pub struct LlmsConfig<'a> {
     pub markdown_dir_name: &'a str,
 }
 
+/// Generates the indexes in `web/public` and replaces a dedicated Markdown mirror
+/// beneath it. A custom mirror must be a relative subdirectory without parent segments.
 pub fn build_workspace_llms(
     workspace_root: &Path,
     base_url: &str,
     markdown_dir_name: Option<&str>,
 ) -> anyhow::Result<()> {
     let markdown_dir_name = markdown_dir_name.unwrap_or("llms");
+    let mirror = Path::new(markdown_dir_name);
+    anyhow::ensure!(
+        mirror.file_name().is_some()
+            && mirror
+                .components()
+                .all(|part| matches!(part, Component::Normal(_) | Component::CurDir)),
+        "Expected a Markdown mirror subdirectory of web/public, got {markdown_dir_name:?}"
+    );
     let output_dir = workspace_root.join("web").join("public");
     let book_root = workspace_root.join("book");
     let llms_path = output_dir.join("llms.txt");
     let llms_full_path = output_dir.join("llms-full.txt");
-    let llms_markdown_dir = output_dir.join(markdown_dir_name);
+    let llms_markdown_dir = output_dir.join(mirror);
 
     build(
         LlmsConfig::builder()
@@ -606,6 +616,18 @@ mod tests {
     }
 
     #[test]
+    fn workspace_mirror_requires_a_dedicated_subdirectory() {
+        let temp = tempfile::tempdir().expect("temporary workspace");
+        write_book(&temp.path().join("book"));
+        for name in ["", "."] {
+            let error = build_workspace_llms(temp.path(), "https://example.test", Some(name))
+                .expect_err("the public directory itself is not a Markdown mirror");
+            assert!(error.to_string().contains("subdirectory"));
+        }
+        assert!(!temp.path().join("web/public").exists());
+    }
+
+    #[test]
     fn builds_workspace_llms_indexes_and_markdown_mirror() {
         let temp = tempfile::tempdir().expect("temporary directory should be created");
         write_book(&temp.path().join("book"));
@@ -629,8 +651,12 @@ mod tests {
                 .contains("# Setup")
         );
 
-        build_workspace_llms(temp.path(), "https://example.com/project", Some("markdown"))
-            .expect("custom markdown directory should build");
-        assert!(public.join("markdown/guide/setup.md").is_file());
+        build_workspace_llms(
+            temp.path(),
+            "https://example.com/project",
+            Some("docs/markdown"),
+        )
+        .expect("custom markdown directory should build");
+        assert!(public.join("docs/markdown/guide/setup.md").is_file());
     }
 }
