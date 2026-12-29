@@ -30,6 +30,14 @@ mod tests {
     }
 
     #[test]
+    fn tab_grid_respects_hidden_panels() {
+        let css = include_str!("demo.css");
+        let visible = rule(css, ".collection-module-content:not([hidden])");
+        assert!(visible.contains("display: grid"));
+        assert!(!css.contains(".collection-module-content {"));
+    }
+
+    #[test]
     fn skills_command_tooltip_uses_a_yellow_border() {
         let layout_css = include_str!("layout.css");
 

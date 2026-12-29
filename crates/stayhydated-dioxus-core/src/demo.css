@@ -48,7 +48,7 @@
   text-shadow: 0 0 12px rgba(182, 255, 0, 0.46);
 }
 
-.collection-module-content {
+.collection-module-content:not([hidden]) {
   display: grid;
   gap: 1rem;
 }
