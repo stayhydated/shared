@@ -1,69 +1,93 @@
+#[cfg(any(target_arch = "wasm32", test))]
+use dioxus::prelude::Key;
+use dioxus::prelude::KeyboardEvent;
 #[cfg(target_arch = "wasm32")]
+use ratzilla::{DomBackend, ratatui::Terminal};
+
+#[cfg(any(target_arch = "wasm32", test))]
 use crate::cli::{TerminalCommandOutput, TerminalCommandStatus, run_terminal_command};
 
 pub const TERMINAL_MOUNT_ID: &str = "sum-ratzilla-terminal";
 
-#[cfg(target_arch = "wasm32")]
-pub fn launch_terminal_demo() {
-    if terminal_is_mounted() {
-        return;
-    }
-
-    if let Err(error) = start_terminal() {
-        web_sys::console::error_1(&format!("failed to start Ratzilla demo: {error}").into());
-    }
+#[derive(Default)]
+pub struct TerminalDemo {
+    #[cfg(target_arch = "wasm32")]
+    screen: Option<Terminal<DomBackend>>,
+    #[cfg(target_arch = "wasm32")]
+    state: TerminalState,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn launch_terminal_demo() {}
-
-#[cfg(target_arch = "wasm32")]
-fn terminal_is_mounted() -> bool {
-    web_sys::window()
-        .and_then(|window| window.document())
-        .and_then(|document| document.get_element_by_id(TERMINAL_MOUNT_ID))
-        .is_some_and(|element| element.child_element_count() > 0)
+impl TerminalDemo {
+    pub fn resize(&mut self) {}
+    pub fn keydown(&mut self, _event: KeyboardEvent) {}
 }
 
 #[cfg(target_arch = "wasm32")]
-fn start_terminal() -> Result<(), String> {
-    use std::{cell::RefCell, rc::Rc};
+impl TerminalDemo {
+    // The DOM backend replaces its grid on resize. Keep keyboard focus and
+    // command history on the route, and rebuild only the fixed-size viewport.
+    pub fn resize(&mut self) {
+        match create_screen() {
+            Ok(screen) => {
+                self.screen = Some(screen);
+                self.draw();
+            },
+            Err(error) => web_sys::console::error_1(&error.into()),
+        }
+    }
 
+    pub fn keydown(&mut self, event: KeyboardEvent) {
+        use dioxus::prelude::{Modifiers, ModifiersInteraction as _};
+
+        if event
+            .modifiers()
+            .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::META)
+            || !self.state.handle_key(event.key())
+        {
+            return;
+        }
+        event.prevent_default();
+        event.stop_propagation();
+        self.draw();
+    }
+
+    fn draw(&mut self) {
+        if let Some(screen) = &mut self.screen
+            && let Err(error) = screen.draw(|frame| render_terminal(frame, &self.state))
+        {
+            web_sys::console::error_1(&error.to_string().into());
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn create_screen() -> Result<Terminal<DomBackend>, String> {
     use ratzilla::ratatui::backend::Backend as _;
     use ratzilla::ratatui::layout::Rect;
-    use ratzilla::ratatui::{Terminal, TerminalOptions, Viewport};
-    use ratzilla::{DomBackend, WebRenderer as _};
+    use ratzilla::ratatui::{TerminalOptions, Viewport};
 
     let mut backend =
         DomBackend::new_by_id(TERMINAL_MOUNT_ID).map_err(|error| error.to_string())?;
+    // Ratzilla measures the mount again when its first draw replaces an
+    // existing grid. Use the final dimensions for the fixed viewport.
+    backend
+        .draw(std::iter::empty())
+        .map_err(|error| error.to_string())?;
     let size = backend
         .window_size()
         .map_err(|error| error.to_string())?
         .columns_rows;
-    let mut terminal = Terminal::with_options(
+    Terminal::with_options(
         backend,
         TerminalOptions {
             viewport: Viewport::Fixed(Rect::new(0, 0, size.width, size.height)),
         },
     )
-    .map_err(|error| error.to_string())?;
-
-    let state = Rc::new(RefCell::new(TerminalState::new()));
-    terminal
-        .on_key_event({
-            let state = state.clone();
-            move |event| state.borrow_mut().handle_key(event)
-        })
-        .map_err(|error| error.to_string())?;
-
-    terminal.draw_web(move |frame| {
-        render_terminal(frame, &state.borrow());
-    });
-
-    Ok(())
+    .map_err(|error| error.to_string())
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 #[derive(Debug)]
 struct TerminalState {
     entries: Vec<TerminalEntry>,
@@ -72,9 +96,9 @@ struct TerminalState {
     input: String,
 }
 
-#[cfg(target_arch = "wasm32")]
-impl TerminalState {
-    fn new() -> Self {
+#[cfg(any(target_arch = "wasm32", test))]
+impl Default for TerminalState {
+    fn default() -> Self {
         Self {
             entries: ["help", "[1,2,3]"]
                 .into_iter()
@@ -85,28 +109,30 @@ impl TerminalState {
             input: String::new(),
         }
     }
+}
 
-    fn handle_key(&mut self, event: ratzilla::event::KeyEvent) {
-        use ratzilla::event::KeyCode;
-
-        match event.code {
-            KeyCode::Char(character) if !event.ctrl && !event.alt => {
-                self.input.push(character);
+#[cfg(any(target_arch = "wasm32", test))]
+impl TerminalState {
+    fn handle_key(&mut self, key: Key) -> bool {
+        match key {
+            Key::Character(text) => {
+                self.input.push_str(&text);
                 self.history_cursor = None;
             },
-            KeyCode::Backspace => {
+            Key::Backspace => {
                 self.input.pop();
                 self.history_cursor = None;
             },
-            KeyCode::Enter => self.submit_input(),
-            KeyCode::Up => self.recall_previous(),
-            KeyCode::Down => self.recall_next(),
-            KeyCode::Esc => {
+            Key::Enter => self.submit_input(),
+            Key::ArrowUp => self.recall_previous(),
+            Key::ArrowDown => self.recall_next(),
+            Key::Escape => {
                 self.input.clear();
                 self.history_cursor = None;
             },
-            _ => {},
+            _ => return false,
         }
+        true
     }
 
     fn submit_input(&mut self) {
@@ -151,14 +177,14 @@ impl TerminalState {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 #[derive(Debug)]
 struct TerminalEntry {
     command: String,
     output: TerminalCommandOutput,
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 impl TerminalEntry {
     fn run(command: impl Into<String>) -> Self {
         let command = command.into();
@@ -169,6 +195,7 @@ impl TerminalEntry {
 
 #[cfg(target_arch = "wasm32")]
 fn render_terminal(frame: &mut ratzilla::ratatui::Frame<'_>, state: &TerminalState) {
+    use ratzilla::ratatui::layout::{Constraint, Layout};
     use ratzilla::ratatui::style::{Color, Modifier, Style};
     use ratzilla::ratatui::text::{Line, Span};
     use ratzilla::ratatui::widgets::{Block, Paragraph, Wrap};
@@ -181,11 +208,18 @@ fn render_terminal(frame: &mut ratzilla::ratatui::Frame<'_>, state: &TerminalSta
     let error_style = Style::default().fg(Color::Red);
     let muted_style = Style::default().fg(Color::DarkGray);
 
+    let border = Block::bordered()
+        .title("sum-numbers-ai ops")
+        .border_style(Color::Green);
+    let [history_area, prompt_area] = Layout::vertical([Constraint::Min(0), Constraint::Length(1)])
+        .areas(border.inner(frame.area()));
+    frame.render_widget(border, frame.area());
+
     let mut lines = Vec::new();
     for entry in &state.entries {
         lines.push(Line::from(vec![
             Span::styled("$ ", prompt_style),
-            Span::styled(entry.command.clone(), command_style),
+            Span::styled(entry.command.as_str(), command_style),
         ]));
         let output_style = match entry.output.status {
             TerminalCommandStatus::Success => success_style,
@@ -196,29 +230,48 @@ fn render_terminal(frame: &mut ratzilla::ratatui::Frame<'_>, state: &TerminalSta
                 .output
                 .lines
                 .iter()
-                .map(|line| Line::from(Span::styled(line.clone(), output_style))),
+                .map(|line| Line::from(Span::styled(line.as_str(), output_style))),
         );
         lines.push(Line::raw(""));
     }
-    lines.push(Line::from(vec![
+    let start = lines.len().saturating_sub(usize::from(history_area.height));
+    let visible = lines.into_iter().skip(start).collect::<Vec<_>>();
+    frame.render_widget(
+        Paragraph::new(visible).wrap(Wrap { trim: false }),
+        history_area,
+    );
+
+    // Wrapped output must never push the active command out of view.
+    let prompt = Line::from(vec![
         Span::styled("$ ", prompt_style),
-        Span::styled(state.input.clone(), command_style),
+        Span::styled(state.input.as_str(), command_style),
         Span::styled(" ", muted_style),
         Span::styled("█", prompt_style),
-    ]));
-
-    let max_lines = frame.area().height.saturating_sub(2) as usize;
-    let start = lines.len().saturating_sub(max_lines);
-    let visible = lines.into_iter().skip(start).collect::<Vec<_>>();
-
+    ]);
+    let offset = prompt
+        .width()
+        .saturating_sub(usize::from(prompt_area.width));
     frame.render_widget(
-        Paragraph::new(visible)
-            .block(
-                Block::bordered()
-                    .title("sum-numbers-ai ops")
-                    .border_style(Color::Green),
-            )
-            .wrap(Wrap { trim: false }),
-        frame.area(),
+        Paragraph::new(prompt).scroll((0, offset as u16)),
+        prompt_area,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_handles_commands_and_leaves_tab_for_navigation() {
+        let mut state = TerminalState::default();
+        assert!(state.handle_key(Key::Character("[8,13,21]".into())));
+        assert!(!state.handle_key(Key::Tab));
+        assert!(state.handle_key(Key::Enter));
+        let entry = state.entries.last().expect("submitted command");
+        assert_eq!(entry.command, "[8,13,21]");
+        assert_eq!(entry.output.status, TerminalCommandStatus::Success);
+        assert!(entry.output.lines.iter().any(|line| line == "sum 42"));
+        assert!(state.handle_key(Key::ArrowUp));
+        assert_eq!(state.input, "[8,13,21]");
+    }
 }

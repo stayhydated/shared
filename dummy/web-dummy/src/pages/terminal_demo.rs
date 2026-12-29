@@ -11,9 +11,7 @@ use crate::{
 
 #[component]
 pub(crate) fn TerminalDemoPage() -> Element {
-    use_effect(move || {
-        terminal::launch_terminal_demo();
-    });
+    let mut terminal = use_signal(terminal::TerminalDemo::default);
 
     rsx! {
         StayhydatedProjectPortalShell {
@@ -24,18 +22,13 @@ pub(crate) fn TerminalDemoPage() -> Element {
                 div {
                     id: terminal::TERMINAL_MOUNT_ID,
                     class: "sum-ratzilla-terminal",
-                    role: "img",
-                    aria_label: "Terminal rendering of the sum-numbers-ai API response",
-                    onkeydown: move |event: KeyboardEvent| {
-                        trap_terminal_keydown(event);
-                    },
+                    role: "textbox",
+                    tabindex: "0",
+                    aria_label: "Enter a sum-numbers-ai terminal command",
+                    onresize: move |_| terminal.write().resize(),
+                    onkeydown: move |event| terminal.write().keydown(event),
                 }
             }
         }
     }
-}
-
-fn trap_terminal_keydown(event: KeyboardEvent) {
-    event.prevent_default();
-    event.stop_propagation();
 }
